@@ -204,8 +204,15 @@ async function farmView(q, owner, now = Date.now()) {
 
 // ---------- представление игрока ----------
 const trinketsOf = p => { try { return JSON.parse(p.trinkets || '[]'); } catch (e) { return []; } };
+// Активный титул игрока (рамка + название для подсказки). Порядок важности — первый подходящий.
+function titleOf(p, now = Date.now()) {
+  const T = require('./config/titles').TITLES;
+  if (p.frame_until > now) return { id: 'month', name: T.month.name, frame: T.month.frame };
+  return null;
+}
 function publicPlayer(p, now = Date.now()) {
-  return { id: p.id, name: p.name, av: p.av, level: p.level, frame: p.frame_until > now, trinkets: trinketsOf(p) };
+  const title = titleOf(p, now);
+  return { id: p.id, name: p.name, av: p.av, level: p.level, frame: !!title, title, trinkets: trinketsOf(p) };
 }
 function nextParcelInfo(p) {
   const owned = jsonList(p.parcels), g = MAP.GARDEN;

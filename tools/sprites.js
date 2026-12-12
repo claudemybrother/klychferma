@@ -436,12 +436,20 @@ const trinket = (inner) => svg(64, 64, line('M32 10m-6 0a6 6 0 1 0 12 0a6 6 0 1 
 S.trinket_heart = trinket(toon(P('M32 58C14 46 8 36 8 28C8 20 14 15 21 15C26 15 30 18 32 22C34 18 38 15 43 15C50 15 56 20 56 28C56 36 50 46 32 58Z'), PAL.red) + hl('M14 26C14 21 18 18 22 18C18 21 17 24 17 28Z', 0.6));
 S.trinket_star = trinket(toon(P('M32 16L38 30L54 31L42 41L46 57L32 48L18 57L22 41L10 31L26 30Z'), PAL.yellow) + sparkle(46, 22, 5));
 S.trinket_crown = trinket(toon(P('M10 54L8 24L22 36L32 18L42 36L56 24L54 54Z'), PAL.gold) + [[18, 46, '#ee5a43'], [32, 44, '#4a8fe0'], [46, 46, '#46dc8c']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="4" fill="${c}" stroke="${OL}" stroke-width="2"/>`).join(''));
+// Рамка титула «Ключник месяца»: золотое кольцо с лаврами вокруг аватара, корона и лента — на ВЕРХНЕМ крае,
+// низ рамки тонкий — ник под аватаром ничем не перекрывается. Центр кольца (64,74), внутренний радиус 40.
 S.frame_month = svg(128, 128,
-  `<defs><mask id="fm"><rect width="128" height="128" fill="#fff"/><circle cx="64" cy="58" r="40" fill="#000"/></mask></defs>` +
-  `<g mask="url(#fm)">` + toon(P(circ(64, 58, 52)), PAL.gold) + `</g>` + `<circle cx="64" cy="58" r="40" fill="none" stroke="${OL}" stroke-width="4"/>` +
-  Array.from({ length: 12 }, (_, i) => { const a = (i * 30 - 90) * Math.PI / 180, x = 64 + Math.cos(a) * 46, y = 58 + Math.sin(a) * 46; return `<ellipse cx="${x}" cy="${y}" rx="5" ry="3" transform="rotate(${i * 30} ${x} ${y})" fill="#4fae45" stroke="${OL}" stroke-width="1.5"/>`; }).join('') +
-  toon(P('M18 100H110Q116 100 116 106V118Q116 124 110 124H18Q12 124 12 118V106Q12 100 18 100Z'), PAL.red, { sw: 4 }) +
-  `<text x="64" y="117" font-family="Comic Sans MS,Comic Sans,Chalkboard SE,Comic Neue,cursive" font-weight="900" font-size="10.5" text-anchor="middle" fill="#fff">КЛЮЧНИК МЕСЯЦА</text>`);
+  `<defs><mask id="fm"><rect width="128" height="128" fill="#fff"/><circle cx="64" cy="74" r="40" fill="#000"/></mask></defs>` +
+  `<g mask="url(#fm)">` + toon(P(circ(64, 74, 47)), PAL.gold, { sw: 4 }) + `</g>` + `<circle cx="64" cy="74" r="40" fill="none" stroke="${OL}" stroke-width="3.5"/>` +
+  Array.from({ length: 14 }, (_, i) => { const a = (200 + i * 10.5) * Math.PI / 180, x = 64 + Math.cos(a) * 44, y = 74 + Math.sin(a) * 44; return `<ellipse cx="${x}" cy="${y}" rx="5" ry="2.6" transform="rotate(${200 + i * 10.5 + 90} ${x} ${y})" fill="#4fae45" stroke="${OL}" stroke-width="1.3"/>`; }).join('') +
+  Array.from({ length: 14 }, (_, i) => { const a = (340 - i * 10.5) * Math.PI / 180, x = 64 + Math.cos(a) * 44, y = 74 + Math.sin(a) * 44; return `<ellipse cx="${x}" cy="${y}" rx="5" ry="2.6" transform="rotate(${340 - i * 10.5 + 90} ${x} ${y})" fill="#4fae45" stroke="${OL}" stroke-width="1.3"/>`; }).join('') +
+  // лента дугой по верхнему краю
+  toon(P('M22 40Q64 14 106 40L100 50Q64 28 28 50Z'), PAL.red, { sw: 3.5, dx: 0, dy: -2 }) +
+  toon(P('M22 40L12 44L18 50L10 56L28 50Z') + P('M106 40L116 44L110 50L118 56L100 50Z'), { base: '#c8402e', shade: '#8f2a1d' }, { sw: 3 }) +
+  // корона
+  toon(P('M46 30L44 8L54 18L64 4L74 18L84 8L82 30Z'), PAL.gold, { sw: 3.5 }) +
+  [[54, 24, '#ee5a43'], [64, 22, '#4a8fe0'], [74, 24, '#46dc8c']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="3" fill="${c}" stroke="${OL}" stroke-width="1.5"/>`).join('') +
+  sparkle(98, 20, 6) + sparkle(30, 22, 4));
 S.avatar = svg(64, 64, `<circle cx="32" cy="32" r="31" fill="#cfe9b8"/>` + `<circle cx="32" cy="26" r="11" fill="#7fb35f"/>` + `<path d="M12 56Q14 40 32 40Q50 40 52 56Z" fill="#7fb35f"/>`);
 S.donate_coins = svg(64, 64, toon(P('M14 30Q8 60 32 60Q56 60 50 30L42 20H22Z'), { base: '#d7b27a', shade: '#a8834a' }) +
   toon(P('M20 14L44 14L40 22H24Z'), { base: '#9c6a35', shade: '#6e4720' }, { sw: 4 }) + `<g transform="translate(18 32) scale(.44)">${toon(P(circ(32, 32, 26)), PAL.gold)}</g>` +

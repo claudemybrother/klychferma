@@ -41,6 +41,13 @@ async function api(token, p, body = {}) {
 
   console.log('\nОчередь: собрать две грядки');
   const ripe = s1.plots.filter(p => p.state === 'ripe');
+  // карточка грядки по тапу (без выбранного инструмента)
+  await tapTile(ripe[0].x, ripe[0].y); await page.waitForTimeout(300);
+  const card = await page.evaluate(() => $('plotCard').classList.contains('show') && $('plotCard').textContent);
+  ok(card && /Созрело/.test(card) && /Собрать/.test(card), 'тап по грядке — карточка: ' + (card || '').replace(/\s+/g, ' ').slice(0, 70));
+  await page.mouse.click(20, 300); await page.waitForTimeout(200);
+  ok(await page.evaluate(() => !$('plotCard').classList.contains('show')), 'тап мимо закрывает карточку');
+  await page.click('#tool-hand'); await page.waitForTimeout(200);       // быстрый режим «Рука»
   const sa = await page.evaluate(([a, b]) => { Eng.focus((a.x + b.x) / 2, (a.y + b.y) / 2); return [Eng.tileScreen(a.x, a.y), Eng.tileScreen(b.x, b.y)]; }, [ripe[0], ripe[1]]);
   await page.mouse.click(sa[0].x, sa[0].y); await page.mouse.click(sa[1].x, sa[1].y);
   await page.waitForTimeout(300);
@@ -55,7 +62,10 @@ async function api(token, p, body = {}) {
   console.log('\nПосадка через мешок');
   await closeModals(); await page.waitForTimeout(300);
   const empty = s1.plots.find(p => p.state === 'empty');
+  await page.click('#tool-hand'); await page.click('#tool-hand').catch(() => {});
+  await page.evaluate(() => { setTool(null); Q.list.length = 0; });
   await tapTile(empty.x, empty.y); await page.waitForTimeout(400);
+  await page.click('#plotCard [data-a]'); await page.waitForTimeout(300);
   await page.click('#seedPop .seed'); await page.waitForTimeout(4500);
   s1 = await st();
   ok(s1.plots.find(p => p.idx === empty.idx).state === 'growing', 'выбрал семя — герой дошёл и посадил');
@@ -98,7 +108,8 @@ async function api(token, p, body = {}) {
   const nid = (await api(nb, '/api/state')).me.id;
   await page.evaluate(id => visit(id), nid); await page.waitForTimeout(1800);
   const vp = await page.evaluate(() => G.visit.plots.filter(p => p.state === 'ripe').map(p => [p.x, p.y]));
-  await closeModals(); await tapTile(vp[0][0], vp[0][1]); await page.waitForTimeout(6000);
+  await closeModals(); await tapTile(vp[0][0], vp[0][1]); await page.waitForTimeout(300);
+  await page.click('#plotCard .btn.red'); await page.waitForTimeout(6000);
   const stolen = await page.evaluate(() => G.visit.limits.stealUsed);
   ok(stolen, 'герой дошёл до грядки соседа и стащил ключ');
 

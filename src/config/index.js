@@ -38,7 +38,7 @@ const BALANCE = {
   dayOffsetHours: 3,          // сутки считаются по Москве (UTC+3)
 };
 
-// Донат: цены в голосах (1..10). Сервер берёт цену и эффект ТОЛЬКО отсюда.
+// Донат: цены в голосах (1..13). Сервер берёт цену и эффект ТОЛЬКО отсюда.
 // once: купить можно один раз; daily: раз в сутки.
 const DONATE = [
   { id: 'coins',   price: 1,  title: 'Мешок монет',              icon: 'donate_coins',  desc: '+200 монет',                                        effect: { coins: 200 } },
@@ -60,6 +60,9 @@ const DONATE = [
   { id: 'costume_night', price: 8, title: 'Костюм «Ночной сторож»', icon: 'hero_night_d0', desc: 'Тёмно-синий с золотой кепкой — для любителей ночных семян.', effect: { costume: 'night' }, once: true },
 ];
 const DONATE_BY_ID = Object.fromEntries(DONATE.map(d => [d.id, d]));
+// Правило доната: цена от 1 до DONATE_MAX_PRICE голосов (13 — ради темы). Ошибка в конфиге не даст серверу стартовать.
+const DONATE_MAX_PRICE = 13;
+for (const d of DONATE) if (!(Number.isInteger(d.price) && d.price >= 1 && d.price <= DONATE_MAX_PRICE)) throw new Error(`Донат «${d.id}»: цена ${d.price} вне 1..${DONATE_MAX_PRICE} голосов`);
 
 // Звуки: если в public/assets/sfx лежит файл <имя>.mp3/.ogg/.wav — играет он,
 // иначе звук синтезируется через WebAudio.

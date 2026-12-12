@@ -342,18 +342,8 @@ async function raiseRate(btn) {
   } catch (e) { oops(e); }
 }
 // На ферме соседа: чтобы полить или стащить, ключник должен дойти до грядки.
-function onVisitPlot(idx) {
-  const p0 = plotByIdx(idx), p = eff(p0), L = G.visit.limits;
-  if (!p || p.state === 'empty') { Sound.play('click'); return floatText('Пусто', Eng.tileScreen(p0.x, p0.y)); }
-  if (p.state === 'growing') {
-    if (p.nbWatered) return toast('Эту грядку уже полил кто-то из соседей', { err: true });
-    if (!L.watersLeft) return toast('Вода на сегодня кончилась', { err: true });
-    return enqueue(plotTask(p, 'nwater', 'tool_water', () => doVisitWater(idx)));
-  }
-  if (L.stealUsed) return toast('У этого соседа ты сегодня уже таскал', { err: true });
-  if (p.left < p.yield) return toast('С этой грядки уже стащили — хозяину надо оставить', { err: true });
-  enqueue(plotTask(p, 'steal', 'thief', () => doVisitSteal(idx)));
-}
+// На ферме соседа тап по грядке работает через onPlotTap/plotActions (game.js): полить или стащить, дойдя до грядки.
+function onVisitPlot(idx) { const p = plotByIdx(idx); if (p) onPlotTap(p); }
 const replacePlot = pl => { stampPlots([pl]); const i = G.visit.plots.findIndex(x => x.idx === pl.idx); if (i >= 0) G.visit.plots[i] = pl; syncScene(); };
 async function doVisitWater(idx) {
   const pe = plotEl(idx);

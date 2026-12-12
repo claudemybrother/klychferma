@@ -39,7 +39,9 @@ async function api(token, p, body = {}) {
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     await page.goto(`${BASE}/?tod=${tod}`);
     await page.waitForFunction(() => typeof G !== 'undefined' && G.me && document.getElementById('loader').style.display === 'none', null, { timeout: 15000 });
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(500);
+    if (extra && extra.focus) await page.evaluate(extra.focus);
+    await page.waitForTimeout(1000);
     await page.screenshot({ path: path.join(OUT, `${w}-${tod}.png`) });
     if (tod === 'day') {
       for (const [name, js] of Object.entries(extra && extra.windows || { shop: 'openShop()', ring: 'openCollection()' })) {

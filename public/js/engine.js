@@ -18,7 +18,8 @@ const Eng = (() => {
   const cache = new Map();                       // растр спрайтов
   let chunks = new Map(), chunkBucket = 0;
   let farm = { plots: [], decor: [], parcels: [], zones: ['garden'], lying: [], extra: [] };
-  let hits = [];                                  // хит-боксы, собранные при отрисовке (для тапов)
+  let hits = [];
+  const UI = [];                                  // отложенные подписи/полоски/значки — рисуются последними                                  // хит-боксы, собранные при отрисовке (для тапов)
   const hero = { x: 0, y: 0, dir: 'd', flip: false, moving: false, path: [], t: 0, costume: 'default', work: 0, onArrive: null };
   const keys = new Set();
   let tod = 'day', last = performance.now(), running = false;
@@ -278,9 +279,13 @@ const Eng = (() => {
       if (o.hit) hits.push({ x: o.x, y: o.y, w: o.w, h: o.h, ...o.hit });
     }
     drawFog(t, tl, br);
-    drawMarks(t);
     drawGhost();
     drawNight(t);
+    // слой подписей — поверх всего, включая ночь (читается на любой теме и в темноте)
+    ctx.setTransform(z * DPR, 0, 0, z * DPR, (VW / 2 - cam.x * z) * DPR, (VH / 2 - cam.y * z) * DPR);
+    for (const f of UI) f();
+    UI.length = 0;
+    drawMarks(t);
     // DOM-слой эффектов повторяет камеру
     overlay.style.transform = `translate(${VW / 2 - cam.x * z}px, ${VH / 2 - cam.y * z}px) scale(${z})`;
   }
@@ -318,10 +323,18 @@ const Eng = (() => {
       if (p.state === 'rusty') draw('rust', -16, -50, 32, 32);
     }
     ctx.restore();
-    // ×N, отметки, пузырь, таймер
-    ctx.font = 'bold 13px "Comic Sans MS", "Comic Sans", "Chalkboard SE", "Comic Neue", Nunito, cursive'; ctx.textAlign = 'center';
-    const txt = (s, x, y, col = '#fff') => { ctx.lineWidth = 4; ctx.strokeStyle = '#3b2314'; ctx.strokeText(s, x, y); ctx.fillStyle = col; ctx.fillText(s, x, y); };
+    // всё, что поверх растения (полоска, время, ×N, пузырь, значки), — в слой подписей: он рисуется
+    // после ВСЕХ объектов карты и после ночи, поэтому следующий ряд грядок его не перекрывает
+    UI.push(() => plotOverlay(p, cx, by, ph));
+  }
+  const FONT = '"Comic Sans MS", "Comic Sans", "Chalkboard SE", "Comic Neue", Nunito, cursive';
+  const txt = (s, x, y, col = '#fff', lw = 4) => { ctx.lineWidth = lw; ctx.strokeStyle = '#3b2314'; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); ctx.fillStyle = col; ctx.fillText(s, x, y); };
+  const hhmm = h => String(Math.floor(h) % 24).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0');
+  function plotOverlay(p, cx, by, ph) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (api.selPlot === p.idx) { ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 4; roundRect(p.x * T + 1, p.y * T + 8, T - 2, T - 10, 12); ctx.stroke(); }
     if (p.stage === 4) {
+      ctx.font = 'bold 13px ' + FONT;
       if (p.yield > 1) txt('×' + p.left, cx + 22, by - 52);
       draw('bubble_ripe', cx + 6, by - 108 + Math.sin(ph * 4) * 4, 28, 28);
     }
@@ -329,13 +342,18 @@ const Eng = (() => {
     if (p.fert) { draw('fert', mx, by - 22, 14, 17); mx += 15; }
     if (p.springNear) { draw('drop', mx, by - 20, 11, 15); mx += 13; }
     if (p.state === 'growing') {
-      const w = 54, x = cx - w / 2, y = by + 2;
-      ctx.fillStyle = 'rgba(59,35,20,.82)'; roundRect(x, y, w, 15, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,.25)'; roundRect(x + 4, y + 4, w - 8, 7, 3); ctx.fill();
-      ctx.fillStyle = p.sleeping ? '#9fb0ff' : '#93e862'; roundRect(x + 4, y + 4, Math.max(4, (w - 8) * p.prog), 7, 3); ctx.fill();
-      ctx.font = 'bold 10px "Comic Sans MS", "Comic Sans", "Chalkboard SE", "Comic Neue", Nunito, cursive'; txt(p.sleeping ? 'спит' : (p.ripeAt ? fmtLeft(p.ripeAt - now()) : '…'), cx, y + 26, '#fff');
-      if (p.sleeping) draw('moon', cx + 18, by - 62, 18, 18);
+      // полоска прогресса над растением, время — прямо на ней
+      // полоска сразу над верхушкой растения и в ширину клетки — соседние полоски не наезжают друг на друга
+      const label = p.sleeping ? '🌙 до ' + hhmm(CFG.mods.night.from) : (p.ripeAt ? fmtLeft(p.ripeAt - now()) : '…');
+      const top = [0, 56, 66, 80][p.stage] || 80;
+      const w = T - 6, h = 15, x = cx - w / 2, y = by - top - h - 2;
+      ctx.fillStyle = 'rgba(59,35,20,.9)'; ctx.strokeStyle = '#3b2314'; ctx.lineWidth = 2; roundRect(x, y, w, h, 8); ctx.fill();
+      ctx.fillStyle = p.sleeping ? '#7f8fe6' : '#5fb83a'; roundRect(x + 2, y + 2, Math.max(6, (w - 4) * p.prog), h - 4, 6); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.25)'; roundRect(x + 3, y + 3, Math.max(4, (w - 6) * p.prog), 3, 2); ctx.fill();
+      ctx.font = 'bold ' + (p.sleeping ? 10 : 11) + 'px ' + FONT; txt(label, cx, y + h / 2 + 1, '#fff', 3.5);
+      if (p.selfWatered || p.nbWatered) draw('drop', x - 3, y - 9, 9, 12);
     }
+    ctx.textBaseline = 'alphabetic';
   }
   function drawLying(l, t) {
     const x = l.x * T + 6, y = l.y * T + 10 + Math.sin(t / 400 + l.x) * 3;

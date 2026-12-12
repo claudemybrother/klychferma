@@ -90,7 +90,7 @@ async function poll(force) {
   } catch (e) {}
 }
 
-addEventListener('keydown', e => { if (e.key === 'Escape') { const m = modalStack[modalStack.length - 1]; if (m && m.win.querySelector('.win-x')) m.close(); else closeSeedPop(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { const m = modalStack[modalStack.length - 1]; if (m && m.win.querySelector('.win-x')) m.close(); else { closeSeedPop(); closePlotCard(); } } });
 $('mailBtn').onclick = () => { Sound.init(); Sound.play('click'); openJournal(); };
 $('queueBtn').onclick = () => { Sound.play('click'); cancelQueue(); };
 $('shopBtn').onclick = () => { Sound.init(); Sound.play('click'); openShop(); };

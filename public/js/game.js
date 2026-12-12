@@ -110,6 +110,7 @@ const ObjectActions = {
 const TapHandlers = {};          // доп. типы объектов (этапы 4–5)
 Eng.onTap = hit => {
   Sound.init(); closeSeedPop();
+  if (cardIdx !== null) { closePlotCard(); return; }        // тап мимо карточки — просто закрыть её
   if (Build.active) return Build.tap(hit);
   if (TapHandlers[hit.type]) return TapHandlers[hit.type](hit);
   if (hit.type === 'plot') return onPlotTap(hit.plot);
@@ -129,21 +130,79 @@ Eng.onTap = hit => {
   Eng.walkToTile(hit.tx, hit.ty);
   tutorEvent('walked');
 };
-function onPlotTap(p0) {
-  if (G.mode === 'visit') return onVisitPlot(p0.idx);
-  const p = eff(p0);
-  if (p.state === 'ripe' || p.state === 'rusty') return enqueue(plotTask(p, 'harvest', 'tool_hand', () => doHarvest(p.idx)));
-  if (p.state === 'empty') {
-    if (G.plantKey && G.plantKey !== 'fert' && (G.inv['seed:' + G.plantKey] || 0) > Q.list.filter(t => t.seed === G.plantKey).length) {
-      const seed = G.plantKey;
-      return enqueue({ ...plotTask(p, 'plant', seedSpr(seed), () => doPlant(p.idx, seed)), seed });
+// Действия с грядкой (для карточки и быстрых режимов). На ферме соседа — полить/стащить.
+function plotActions(p) {
+  const acts = [], task = (kind, icon, run) => () => enqueue(plotTask(p, kind, icon, run));
+  if (G.mode === 'visit') {
+    const L = G.visit.limits;
+    if (p.state === 'growing') {
+      if (p.nbWatered) acts.push({ label: 'Уже полили', off: true });
+      else if (!L.watersLeft) acts.push({ label: 'Вода кончилась', off: true });
+      else acts.push({ label: 'Полить', icon: 'tool_water', kind: 'water', run: task('nwater', 'tool_water', () => doVisitWater(p.idx)) });
     }
-    return openSeedPop(p.idx);
+    if (p.state === 'ripe' || p.state === 'rusty') {
+      if (L.stealUsed) acts.push({ label: 'Сегодня уже таскал', off: true });
+      else if (p.left < p.yield) acts.push({ label: 'Уже стащили', off: true });
+      else acts.push({ label: 'Стащить', icon: 'thief', kind: 'steal', cls: 'red', run: task('steal', 'thief', () => doVisitSteal(p.idx)) });
+    }
+    return acts;
   }
-  if (G.plantKey === 'fert' && !p.fert && (G.inv.fert || 0) > 0) return enqueue(plotTask(p, 'fert', 'fert', () => doFertilize(p.idx)));
-  if (!p.selfWatered) return enqueue(plotTask(p, 'water', 'tool_water', () => doWater(p.idx)));
-  Sound.play('click');
-  floatText(p.sleeping ? 'Спит до ночи…' : 'Созреет через ' + fmtLeft(p.ripeAt - now()), Eng.tileScreen(p.x, p.y));
+  if (p.state === 'ripe' || p.state === 'rusty') acts.push({ label: 'Собрать', icon: 'tool_hand', kind: 'harvest', cls: 'gold', run: task('harvest', 'tool_hand', () => doHarvest(p.idx)) });
+  if (p.state === 'empty') {
+    const seed = G.plantKey && G.plantKey !== 'fert' && (G.inv['seed:' + G.plantKey] || 0) > Q.list.filter(t => t.seed === G.plantKey).length ? G.plantKey : null;
+    if (seed) acts.push({ label: 'Посадить: ' + SEED(seed).name.toLowerCase(), icon: seedSpr(seed), kind: 'plant', run: () => enqueue({ ...plotTask(p, 'plant', seedSpr(seed), () => doPlant(p.idx, seed)), seed }) });
+    acts.push({ label: seed ? 'Другое семя' : 'Посадить', icon: 'tool_bag', kind: seed ? 'pick' : 'plant', cls: seed ? 'wood' : '', run: () => openSeedPop(p.idx) });
+  }
+  if (p.state === 'growing') {
+    if (!p.selfWatered) acts.push({ label: 'Полить', icon: 'tool_water', kind: 'water', run: task('water', 'tool_water', () => doWater(p.idx)) });
+    if (!p.fert && (G.inv.fert || 0) > 0) acts.push({ label: 'Удобрить', icon: 'fert', kind: 'fert', cls: 'blue', run: task('fert', 'fert', () => doFertilize(p.idx)) });
+  }
+  return acts;
+}
+// Тап по грядке: в «быстром» режиме (выбрана лейка/рука/семя/удобрение) — сразу в очередь, иначе — карточка.
+function onPlotTap(p0) {
+  const p = eff(p0), acts = plotActions(p), by = k => acts.find(a => a.kind === k && a.run);
+  let quick = null;
+  if (G.tool === 'water') quick = by('water');
+  if (G.tool === 'hand') quick = by('harvest') || by('steal');
+  if (G.plantKey === 'fert') quick = by('fert');
+  else if (G.plantKey && p.state === 'empty') quick = by('plant');
+  if (quick) return quick.run();
+  openPlotCard(p0.idx);
+}
+// ---------- карточка грядки ----------
+let cardIdx = null, cardTimer = null;
+function openPlotCard(idx) {
+  Sound.play('click'); cardIdx = idx; Eng.selPlot = idx;
+  renderPlotCard();
+  clearInterval(cardTimer); cardTimer = setInterval(renderPlotCard, 500);
+}
+function closePlotCard() { if (cardIdx === null) return; cardIdx = null; Eng.selPlot = null; clearInterval(cardTimer); $('plotCard').classList.remove('show'); }
+function renderPlotCard() {
+  const c = $('plotCard'), p0 = cardIdx !== null && plotByIdx(cardIdx);
+  if (!p0) return closePlotCard();
+  const p = eff(p0), sd = p.seed && SEED(p.seed);
+  const R = p.aura && CFG.rarity[p.aura];
+  const status = p.state === 'empty' ? 'Пустая грядка — можно сажать'
+    : p.state === 'growing' ? (p.sleeping ? 'Ночное семя спит до ' + String(CFG.mods.night.from).padStart(2, '0') + ':00' : 'Созреет через ' + (p.ripeAt ? fmtLeft(p.ripeAt - now()) : '…'))
+    : p.state === 'ripe' ? 'Созрело! ×' + p.left : 'Заржавело — продаётся дешевле, ×' + p.left;
+  const marks = p.state === 'empty' ? [] : [
+    (p.selfWatered || p.nbWatered) ? '💧 полита' : 'не полита', p.fert ? '🌱 удобрена' : null, p.springNear ? '💦 рядом ключ-родник' : null].filter(Boolean);
+  const bonus = (p.selfWatered || p.nbWatered ? CFG.mods.water : 0) + (p.fert ? CFG.mods.fertilizer : 0) + (p.springNear ? CFG.mods.springNear : 0);
+  const acts = plotActions(p);
+  c.innerHTML = `<div class="pc-head">${img(sd ? seedSpr(sd.id) : 'plot', '', 'style="width:36px;height:42px"')}<div><b>${esc(sd ? sd.name : 'Грядка')}</b><small>${esc(status)}</small></div></div>
+    ${p.state === 'growing' ? `<div class="cbar sm" style="margin:6px 0"><i style="width:${Math.round(p.prog * 100)}%;background:${p.sleeping ? '#7f8fe6' : '#5fb83a'}"></i></div>` : ''}
+    ${marks.length ? `<div class="pc-marks">${marks.map(m => `<span>${esc(m)}</span>`).join('')}</div>` : ''}
+    ${R ? `<div class="pc-aura" style="color:${R.color || '#7a6a54'}">✨ Сияет: ${esc(R.name)}</div>` : ''}
+    ${sd && !R ? `<div class="pc-ch">Шансы сейчас:</div>${chanceBar(seedChances(sd, bonus), true)}` : ''}
+    <div class="pc-act">${acts.map((a, i) => `<button class="btn small ${a.cls || ''}${a.off ? ' off' : ''}" data-a="${i}">${a.icon ? img(a.icon) : ''}${esc(a.label)}</button>`).join('')}</div>`;
+  c.querySelectorAll('[data-a]').forEach(b => b.onclick = e => { e.stopPropagation(); const a = acts[+b.dataset.a]; if (!a.run) return; Sound.play('click'); closePlotCard(); a.run(); });
+  // рядом с грядкой, но в пределах экрана
+  if (!c.classList.contains('show')) c.classList.add('show');
+  const s = Eng.tileScreen(p0.x, p0.y), w = c.offsetWidth, h = c.offsetHeight;
+  let x = s.x - w / 2, y = s.y - h - 60 * Eng.cam.z;
+  if (y < 60) y = s.y + 40 * Eng.cam.z;
+  c.style.left = clamp(x, 8, innerWidth - w - 8) + 'px'; c.style.top = clamp(y, 56, innerHeight - h - 8) + 'px';
 }
 async function onSoilTap(tx, ty) {
   const pid = Eng.parcelAt(tx, ty);
@@ -426,7 +485,7 @@ function buildToolbar() {
   const tb = $('toolbar'), list = G.mode === 'visit' ? TOOLS_VISIT : TOOLS_HOME;
   tb.innerHTML = list.map(([id, s, t]) => `<button class="tool" data-tool="${id}" id="tool-${id}">${img(s)}<span>${t}</span></button>`).join('');
   tb.querySelectorAll('.tool').forEach(b => b.onclick = () => onTool(b.dataset.tool));
-  setTool(G.mode === 'visit' ? 'hand' : (G.plantKey ? 'bag' : 'hand'));
+  setTool(G.mode === 'home' && G.plantKey ? 'bag' : null);
   updateToolBadges();
 }
 function setTool(t) {
@@ -451,16 +510,51 @@ function onTool(t) {
     setTool(t);
     return toast(t === 'water' ? 'Нажми на растущую грядку соседа — ключник подойдёт и польёт' : 'Нажми на спелый бутон — ключник подкрадётся и стащит (1 раз в сутки)', { icon: t === 'water' ? 'tool_water' : 'thief' });
   }
-  if (t === 'water') { setTool('water'); G.plantKey = null; updateChip(); return toast('Нажимай на растущие грядки — ключник обойдёт и польёт', { icon: 'tool_water' }); }
-  if (t === 'hand') { if (G.tool === 'hand') return harvestAll(); G.plantKey = null; setTool('hand'); return toast('Рука собирает спелое. Нажми ещё раз — соберёт всё по очереди!', { icon: 'tool_hand' }); }
+  if (t === 'water') { if (G.tool === 'water') return setTool(null); setTool('water'); G.plantKey = null; updateChip(); return toast('Лейка: нажимай на растущие грядки — ключник обойдёт и польёт. Ещё раз на лейку — выключить', { icon: 'tool_water' }); }
+  if (t === 'hand') { if (G.tool === 'hand') return harvestAll(); G.plantKey = null; setTool('hand'); return toast('Рука: нажимай на спелые грядки — соберёт. Ещё раз на руку — собрать всё спелое', { icon: 'tool_hand' }); }
   if (t === 'bag') return openSeedPop();
   if (t === 'keyring') return openCollection();
   if (t === 'build') return Build.open();
   if (t === 'neighbors') return openNeighbors();
 }
+// Аватар с рамкой титула. Рамка — часть аватара (корона/лента сверху), ник выводится отдельно и всегда виден.
+// data-pid — для подсказки (ник, уровень, титул, связка) по наведению или долгому нажатию.
+G.people = {};
 function avaHTML(p, extra = '') {
-  return `<div class="ava">${`<img class="a" src="${esc(p.av || spr('avatar'))}" onerror="this.src='${spr('avatar')}'" alt="">`}${p.frame ? img('frame_month', 'fr') : ''}${extra}</div>`;
+  G.people[p.id] = { ...(G.people[p.id] || {}), ...p };
+  const fr = p.title && p.title.frame ? p.title.frame : p.frame ? 'frame_month' : null;
+  return `<div class="ava" data-pid="${Number(p.id) || 0}"><img class="a" src="${esc(p.av || spr('avatar'))}" onerror="this.src='${spr('avatar')}'" alt="">${fr ? img(fr, 'fr') : ''}${extra}</div>`;
 }
+// ---------- подсказка у аватара ----------
+(() => {
+  const tip = el('div'); tip.id = 'tip'; document.body.appendChild(tip);
+  let lp = null, suppress = false;
+  const show = (node, x, y) => {
+    const p = G.people[node.dataset.pid]; if (!p) return;
+    tip.textContent = '';
+    const line = (t, cls) => { const d = el('div', cls); d.textContent = t; tip.appendChild(d); };   // только текст — никакого HTML
+    line(p.name || 'Игрок', 'tp-name');
+    line('Уровень ' + (p.level || 1), 'tp-sub');
+    if (p.title && p.title.name) line('🏅 ' + p.title.name, 'tp-title');
+    if (p.medals && p.medals.length) line('Медали: ' + p.medals.map(m => m.name || m).join(', '), 'tp-sub');
+    if (p.clan && p.clan.name) line('Связка: ' + p.clan.name, 'tp-sub');
+    if (p.sign) line('«' + p.sign + '»', 'tp-sub');
+    tip.classList.add('show');
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = clamp(x - w / 2, 6, innerWidth - w - 6) + 'px';
+    tip.style.top = (y - h - 14 < 6 ? y + 18 : y - h - 14) + 'px';
+  };
+  const hide = () => tip.classList.remove('show');
+  document.addEventListener('mouseover', e => { const a = e.target.closest && e.target.closest('[data-pid]'); if (a && matchMedia('(hover: hover)').matches) { const r = a.getBoundingClientRect(); show(a, r.left + r.width / 2, r.top); } else if (!a) hide(); });
+  document.addEventListener('pointerdown', e => {
+    hide(); const a = e.target.closest && e.target.closest('[data-pid]');
+    if (!a || e.pointerType === 'mouse') return;
+    lp = setTimeout(() => { const r = a.getBoundingClientRect(); show(a, r.left + r.width / 2, r.top); suppress = true; }, 450);
+  }, true);
+  const cancel = () => clearTimeout(lp);
+  document.addEventListener('pointerup', cancel, true); document.addEventListener('pointercancel', cancel, true);
+  document.addEventListener('click', e => { if (suppress) { suppress = false; e.stopPropagation(); e.preventDefault(); setTimeout(hide, 1800); } }, true);
+})();
 function renderStrip() {
   const s = $('strip'); if (!G.me) return;
   const list = (G.neighbors.friends.length ? G.neighbors.friends : G.neighbors.all).slice(0, 60);
