@@ -76,7 +76,7 @@ function renderShop(t, m) {
     b.querySelectorAll('[data-zone]').forEach(x => x.onclick = () => { m.close(); openZone(CFG.map.zones.find(z => z.id === x.dataset.zone)); });
   }
   if (t === 'decor') {
-    const b = m.set(`<div class="grid">${CFG.decor.filter(d => !d.donate).map(d => {
+    const b = m.set(`<div class="grid">${CFG.decor.filter(d => !d.donate && !d.special).map(d => {
       const locked = G.me.level < (d.level || 1), n = G.inv['decor:' + d.id] || 0;
       return `<div class="card${locked ? ' locked' : ''}">${n ? `<span class="cnt">на складе: ${n}</span>` : ''}${locked ? img('lock', 'lockb') : ''}<div class="ic">${img(d.sprites[0])}</div><div class="nm">${esc(d.name)}</div>
         <div class="meta">${d.w}×${d.h} ${d.light ? '· светится ночью' : ''}</div>${locked ? `<div class="meta">С ${d.level} уровня</div>` : `<div class="row"><button class="btn small" data-decor="${d.id}"><span class="coinv">${img('coin')}${d.price}</span></button></div>`}</div>`;
@@ -238,7 +238,8 @@ async function sell(item, q, btn, m) {
 // =====================================================================
 function openNeighbors() {
   Sound.init();
-  modal('Соседи', { tabs: [['friends', 'Друзья'], ['all', 'Все игроки'], ['level', 'Топ: уровень'], ['collection', 'Топ: связка']], width: 520, onTab: (t, m) => renderNeighbors(t, m) });
+  const nm = modal('Соседи', { tabs: [['friends', 'Друзья'], ['all', 'Все игроки'], ['level', 'Топ: уровень'], ['collection', 'Топ: связка']], width: 520, onTab: (t, m) => renderNeighbors(t, m) });
+  const ib = el('button', 'btn small gold'); ib.textContent = '🎁 Пригласить друзей'; ib.style.cssText = 'display:block;margin:0 auto 8px'; ib.onclick = () => { nm.close(); openInvite(); }; nm.win.querySelector('.tabs').after(ib);
 }
 async function renderNeighbors(t, m) {
   if (t === 'friends' || t === 'all') {
@@ -283,9 +284,10 @@ async function renderJournal(t, m) {
         case 'trade_no': return `${n} отказался от обмена, ключ вернулся`;
         case 'gift': return `${n} подарил тебе ${esc(k)}`;
         case 'lying': return e.data.text ? esc(e.data.text) : 'На ферме лежал ключ!';
+        case 'invite': return e.data.stage === 'rewarded' ? `${n} дорос до ${CFG.social.INVITE.rewardLevel} уровня — подарки за дружбу у вас обоих!` : `${n} пришёл в игру по твоему приглашению!`;
         default: return `${n} подбросил тебе ржавый ключ`;
       } };
-    const ic = e => ({ water: 'tool_water', steal: 'thief', raise: 'key_rate', trade: 'tool_keyring', trade_ok: 'tool_keyring', trade_no: 'tool_keyring', gift: e.data.seed ? seedSpr(e.data.seed) : 'seed_plain', lying: 'key_thatone' })[e.type] || 'tool_toss';
+    const ic = e => ({ water: 'tool_water', steal: 'thief', raise: 'key_rate', trade: 'tool_keyring', trade_ok: 'tool_keyring', trade_no: 'tool_keyring', gift: e.data.seed ? seedSpr(e.data.seed) : 'seed_plain', lying: 'key_thatone', invite: 'decor_friendship' })[e.type] || 'tool_toss';
     const b = m.set(events.length ? `<div class="list">${events.map(e => `<div class="li${e.unread ? ' me' : ''}">${img(ic(e), '', 'style="width:40px;height:40px;flex:none"')}<div class="grow">${txt(e)}<small>${ago(e.at)}</small></div>${e.type === 'trade' ? '<button class="btn small" data-tr>Ответить</button>' : e.actor ? `<button class="btn small wood" data-v="${e.actor.id}">В гости</button>` : ''}</div>`).join('')}</div>`
       : `<div class="empty">${img('mailbox')}Писем нет. Соседи пока ведут себя прилично.</div>`);
     b.querySelectorAll('[data-v]').forEach(x => x.onclick = () => { m.close(); visit(+x.dataset.v); });

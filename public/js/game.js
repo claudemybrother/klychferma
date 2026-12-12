@@ -574,8 +574,4 @@ function renderStrip() {
 async function loadNeighbors() {
   try { G.neighbors = await api('/api/neighbors'); renderStrip(); } catch (e) {}
 }
-function invite() {
-  Sound.play('click');
-  if (inKaltent()) VKAPI.makePost('Я выращиваю ключи в «Ключевом огороде»! Заходи в соседи — буду поливать твои грядки (и иногда тащить ключи 🗝)').then(() => toast('Пост опубликован!')).catch(() => {});
-  else toast('Позови друзей из Калтента — они появятся тут соседями');
-}
+function invite() { openInvite(); }   // экран «Пригласить друзей» (public/js/social.js)

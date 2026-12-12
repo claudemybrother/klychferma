@@ -274,6 +274,42 @@ const RANK = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
   const cfg = await fetch(BASE + '/api/config').then(x => x.json());
   ok(cfg.donate.every(d => d.price >= 1 && d.price <= 13), 'все цены доната в пределах 1–13 голосов');
 
+  section('Этап 2: посты и приглашения');
+  const F = await login('Пригласивший ' + tag), N1 = await login('Новичок ' + tag);
+  let inf = await api(F, '/api/invite/info');
+  ok(/^КЛЮЧ-[A-Z0-9]{5}$/.test(inf.code) && inf.invited.length === 0, 'у игрока есть код приглашения: ' + inf.code);
+  r = await api(F, '/api/invite/redeem', { code: inf.code });
+  ok(!r.ok && /Себя/.test(r.error), 'себя пригласить нельзя');
+  r = await api(A, '/api/invite/redeem', { code: inf.code });
+  ok(!r.ok && /новички/.test(r.error), 'уже игравшего (Вася, высокий уровень) пригласить нельзя: ' + r.error);
+  r = await api(N1, '/api/invite/redeem', { code: inf.code.toLowerCase().replace('-', ' ') });
+  ok(r.ok && /Пригласивший/.test(r.inviter), 'новичок ввёл код (в любом регистре)');
+  r = await api(N1, '/api/invite/redeem', { code: inf.code });
+  ok(!r.ok, 'второй раз код не ввести');
+  inf = await api(F, '/api/invite/info');
+  ok(inf.invited.length === 1 && !inf.invited[0].rewarded, 'пригласивший видит новичка в списке');
+  let invR = null; for (let i = 0; i < 2; i++) { const x = await api(N1, '/api/dev/coins'); invR = invR || x.inviteReward; }   // 400 опыта → 5+ уровень
+  s = await api(N1, '/api/state'); s.inviteReward = invR;
+  ok(s.inviteReward && s.inventory['decor:friendship'] === 1 && s.inventory['seed:mystery'] >= 1, 'новичок дорос до 5 уровня — подарки: ' + JSON.stringify(s.inviteReward && s.inviteReward.reward));
+  s = await api(F, '/api/state');
+  ok(s.inventory['decor:friendship'] === 1, 'пригласивший тоже получил «Ключ дружбы»');
+  r = await api(F, '/api/decor/buy', { item: 'friendship' });
+  ok(!r.ok, '«Ключ дружбы» в магазине не продаётся');
+  // посты
+  r = await api(F, '/api/brag/use', { id: 999999 });
+  ok(!r.ok, 'нельзя похвастаться тем, чего не было (сервер не выдал предложение)');
+  let allBr = []; for (let i = 0; i < 5; i++) { const x = await api(F, '/api/dev/coins'); allBr = allBr.concat(x.brags || []); }
+  s = { brags: allBr };
+  ok(s.brags.some(b => b.event === 'level'), 'на уровне, кратном 5, сервер сам предложил похвастаться');
+  const offer = s.brags.find(b => b.event === 'level');
+  r = await api(F, '/api/brag/use', { id: offer.id });
+  ok(r.ok && /уров/.test(r.text) && r.text.includes('kaltent') , 'текст поста от сервера со ссылкой: ' + r.text);
+  r = await api(F, '/api/brag/use', { id: offer.id });
+  ok(!r.ok, 'одним событием дважды не похвастаться');
+  await api(F, '/api/invite/post'); await api(F, '/api/invite/post');
+  r = await api(F, '/api/invite/post');
+  ok(!r.ok && /не чаще/.test(r.error), 'лимит постов в сутки: ' + r.error);
+
   section('Донат (DEV_PAYMENTS=1)');
   r = await api(A, '/api/donate/prepare', { item: 'plot' });
   ok(r.ok && r.price === 5, 'подготовка покупки грядки: цена 5 с сервера');

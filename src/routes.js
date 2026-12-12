@@ -4,6 +4,7 @@ const G = require('./game');
 const pay = require('./payments');
 const Mech = require('./mechanics');
 const Lying = require('./lyingkey');
+const Social = require('./social');
 const withState = f => async (q, p, b) => ({ ...(await f(q, p, b)), state: await G.fullState(q, p) });
 
 const routes = {
@@ -25,6 +26,11 @@ const routes = {
   '/api/theme/buy':    withState((q, p, b) => G.buyTheme(q, p, String(b.id || ''))),
   '/api/theme/apply':  withState((q, p, b) => G.applyTheme(q, p, String(b.id || ''))),
   '/api/sign':         withState((q, p, b) => G.setSign(q, p, b.text)),
+  // посты и приглашения
+  '/api/brag/use':     (q, p, b) => Social.useOffer(q, p, b.id),
+  '/api/invite/info':  (q, p) => Social.inviteInfo(q, p),
+  '/api/invite/redeem': withState((q, p, b) => Social.redeem(q, p, b.code)),
+  '/api/invite/post':  (q, p) => Social.inviteText(q, p),
   '/api/costume':      async (q, p, b) => ({ ...(await G.setCostume(q, p, b.id)), state: await G.fullState(q, p) }),
   '/api/decor/store':  async (q, p, b) => ({ ...(await G.storeDecor(q, p, b.id)), state: await G.fullState(q, p) }),
   '/api/pickup':       async (q, p, b) => ({ ...(await G.pickup(q, p, b.id)), state: await G.fullState(q, p) }),

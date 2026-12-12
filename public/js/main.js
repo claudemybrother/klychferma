@@ -58,7 +58,7 @@ function enter(st) {
   buildToolbar(); renderStrip(); loadNeighbors();
   syncScene(false);
   $('loader').classList.add('hide'); setTimeout(() => $('loader').style.display = 'none', 600);
-  if (G.me.tutorial < 99) setTimeout(() => startTutorial(G.me.tutorial), 700);
+  if (G.me.tutorial < 99) setTimeout(async () => { if (G.me.tutorial === 0) await askInviteCode(); startTutorial(G.me.tutorial); }, 700);
   else if (!store.get('kf_news_v3', false)) setTimeout(showNews, 900);
   retryPending();
   setTimeout(pollLying, 1500);

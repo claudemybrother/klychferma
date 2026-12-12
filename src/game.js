@@ -221,7 +221,7 @@ function nextParcelInfo(p) {
 }
 async function meView(q, p, now = Date.now()) {
   const li = levelInfo(p.xp);
-  const unread = await q(`SELECT COUNT(*) AS n FROM events WHERE owner=$1 AND seen=0 AND type IN ('water','steal','toss','raise','trade','trade_ok','trade_no','gift','lying')`, [p.id]);
+  const unread = await q(`SELECT COUNT(*) AS n FROM events WHERE owner=$1 AND seen=0 AND type IN ('water','steal','toss','raise','trade','trade_ok','trade_no','gift','lying','invite')`, [p.id]);
   return {
     ...publicPlayer(p, now), kid: p.kid, coins: p.coins, xp: p.xp, levelStart: li.start, levelNext: li.next,
     plots: Number((await q('SELECT COUNT(*) AS n FROM plots WHERE player_id=$1', [p.id])).rows[0].n), plotLimit: plotLimit(p), plotsPaid: p.plots_paid,
@@ -323,6 +323,7 @@ async function harvestOne(q, p, plots, idx, now) {
   await savePlot(q, p.id, clearPlot(idx, pl));
   const res = { idx, key: k.id, rarity: k.rarity, seed: pl.seed, qty, rusty, xp, coins: B.harvestCoins, levelUp, newKey: !had.rows.length, pityHit: forced };
   if (k.effect === 'hash') res.hash = crypto.randomBytes(16).toString('hex');
+  if (k.rarity === 'epic' || k.rarity === 'legendary') (p._brag = p._brag || []).push({ event: k.rarity, data: { key: k.id } });   // повод похвастаться
   await track(q, p, 'harvest', qty);
   if (rank(k.rarity) >= 1) await track(q, p, 'harvest_rare');
   hooks.emit('harvest', { player: p.id, ...res });
@@ -459,7 +460,7 @@ async function checkDecorSpot(q, p, it, x, y, rot, exceptDecor) {
   }
 }
 async function buyDecor(q, p, item, qty) {
-  const it = DECOR_BY_ID[item]; if (!it || it.donate) fail('Это не купить за монеты');
+  const it = DECOR_BY_ID[item]; if (!it || it.donate || it.special) fail('Это не купить за монеты');
   qty = Math.floor(Number(qty) || 1); if (qty < 1 || qty > 20) fail('От 1 до 20 штук');
   if (p.level < (it.level || 1)) fail(`Откроется на ${it.level} уровне`);
   if (p.coins < it.price * qty) fail('Не хватает монет');
@@ -540,7 +541,8 @@ const logEvent = (q, owner, actor, type, data) => q('INSERT INTO events(owner,ac
 const toPlayer = r => r && ({
   ...r, id: Number(r.id), coins: Number(r.coins), xp: Number(r.xp), level: Number(r.level), plots_free: Number(r.plots_free), plots_paid: Number(r.plots_paid),
   tutorial: Number(r.tutorial), plants: Number(r.plants), harvests: Number(r.harvests), frame_until: Number(r.frame_until), grease_day: Number(r.grease_day),
-  created: Number(r.created), seen: Number(r.seen), pity: Number(r.pity || 0), tz: Number(r.tz ?? 180), rate_raise: Number(r.rate_raise || 0), theme: r.theme || 'village', themes: r.themes || '["village"]', farm_sign: r.farm_sign || '', parcels: r.parcels || '[0,1]', zones: r.zones || '[]', costume: r.costume || 'default',
+  created: Number(r.created), seen: Number(r.seen), pity: Number(r.pity || 0), tz: Number(r.tz ?? 180), rate_raise: Number(r.rate_raise || 0), theme: r.theme || 'village', themes: r.themes || '["village"]', farm_sign: r.farm_sign || '',
+  invite_code: r.invite_code || null, invited_by: r.invited_by ? Number(r.invited_by) : null, invite_rewarded: Number(r.invite_rewarded || 0), brag_day: Number(r.brag_day || 0), brag_count: Number(r.brag_count || 0), parcels: r.parcels || '[0,1]', zones: r.zones || '[]', costume: r.costume || 'default',
   gnome_until: Number(r.gnome_until || 0), gnome_last: Number(r.gnome_last || 0), dig_at: Number(r.dig_at || 0), chest_at: Number(r.chest_at || 0), login_day: Number(r.login_day || 0), streak: Number(r.streak || 0), costumes: r.costumes || '["default"]',
 });
 async function getPlayer(q, id) {
@@ -549,8 +551,8 @@ async function getPlayer(q, id) {
 }
 async function savePlayer(q, p) {
   await q(`UPDATE players SET name=$2, av=$3, coins=$4, xp=$5, level=$6, plots_free=$7, plots_paid=$8, tutorial=$9, plants=$10, harvests=$11,
-           frame_until=$12, trinkets=$13, grease_day=$14, seen=$15, pity=$16, tz=$17, rate_raise=$18, parcels=$19, zones=$20, costume=$21, gnome_until=$22, gnome_last=$23, dig_at=$24, chest_at=$25, login_day=$26, streak=$27, costumes=$28, theme=$29, themes=$30, farm_sign=$31 WHERE id=$1`,
-    [p.id, p.name, p.av, p.coins, p.xp, p.level, p.plots_free, p.plots_paid, p.tutorial, p.plants, p.harvests, p.frame_until, p.trinkets, p.grease_day, p.seen, p.pity, p.tz, p.rate_raise, p.parcels, p.zones, p.costume, p.gnome_until, p.gnome_last, p.dig_at, p.chest_at, p.login_day, p.streak, p.costumes, p.theme, p.themes, p.farm_sign]);
+           frame_until=$12, trinkets=$13, grease_day=$14, seen=$15, pity=$16, tz=$17, rate_raise=$18, parcels=$19, zones=$20, costume=$21, gnome_until=$22, gnome_last=$23, dig_at=$24, chest_at=$25, login_day=$26, streak=$27, costumes=$28, theme=$29, themes=$30, farm_sign=$31, invited_by=$32, invite_rewarded=$33, brag_day=$34, brag_count=$35 WHERE id=$1`,
+    [p.id, p.name, p.av, p.coins, p.xp, p.level, p.plots_free, p.plots_paid, p.tutorial, p.plants, p.harvests, p.frame_until, p.trinkets, p.grease_day, p.seen, p.pity, p.tz, p.rate_raise, p.parcels, p.zones, p.costume, p.gnome_until, p.gnome_last, p.dig_at, p.chest_at, p.login_day, p.streak, p.costumes, p.theme, p.themes, p.farm_sign, p.invited_by, p.invite_rewarded, p.brag_day, p.brag_count]);
 }
 
 async function visitLimits(q, me, targetId) {
@@ -654,7 +656,7 @@ async function freeLawnTile(q, owner, zoneId = null) {
 
 async function journal(q, p) {
   const r = await q(`SELECT e.id, e.type, e.data, e.at, e.seen, a.id AS aid, a.name, a.av FROM events e LEFT JOIN players a ON a.id=e.actor
-                     WHERE e.owner=$1 AND e.type IN ('water','steal','toss','raise','trade','trade_ok','trade_no','gift','lying') ORDER BY e.id DESC LIMIT 50`, [p.id]);
+                     WHERE e.owner=$1 AND e.type IN ('water','steal','toss','raise','trade','trade_ok','trade_no','gift','lying','invite') ORDER BY e.id DESC LIMIT 50`, [p.id]);
   await q(`UPDATE events SET seen=1 WHERE owner=$1 AND seen=0`, [p.id]);
   return r.rows.map(x => ({ id: Number(x.id), type: x.type, data: JSON.parse(x.data || '{}'), at: Number(x.at), unread: !Number(x.seen),
     actor: x.aid ? { id: Number(x.aid), name: x.name, av: x.av } : null }));

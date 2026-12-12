@@ -619,6 +619,10 @@ S.decor_fountain = svg(128, 128, shadow(64, 118, 58, 8) + toon(P('M8 88Q8 66 64 
   toon(P('M20 88Q20 76 64 76Q108 76 108 88Q108 100 64 100Q20 100 20 88Z'), PAL.water, { sw: 4 }) + toon(P('M56 50H72V86H56Z'), PAL.stone, { sw: 4 }) +
   `<g transform="translate(38 -6) scale(.55)">${toon(P(circ(48, 22, 17) + circ(48, 22, 7)) + P('M43 38H53V80H43Z'), PAL.water)}</g>` +
   line('M64 30Q44 40 36 80M64 30Q84 40 92 80', '#bfefff', 3.5));
+// «Ключ дружбы» — награда за приглашённого друга: ключ с бородкой-сердцем на постаменте
+S.decor_friendship = svg(64, 96, shadow(32, 90, 22, 5) + toon(P('M12 66H52V88H12Z'), { base: '#e8a0c0', shade: '#b06088' }, { sw: 4 }) + line('M14 72H50', '#fff', 2) +
+  `<g transform="translate(10 -2) scale(.46)">` + toon(P('M48 46C26 34 14 24 14 14C14 6 20 2 27 2C34 2 40 6 48 14C56 6 62 2 69 2C76 2 82 6 82 14C82 24 70 34 48 46Z') + P('M44 40H52V128H44Z') + P('M52 104H66V128H52Z'), PAL.gold, { sw: 8 }) +
+  `<circle cx="48" cy="22" r="6" fill="${OL}"/></g>` + toon(P('M50 30C44 26 42 22 42 19C42 16 44 15 46 15C48 15 49 16 50 18C51 16 52 15 54 15C56 15 58 16 58 19C58 22 56 26 50 30Z'), PAL.red, { sw: 2.5 }) + sparkle(14, 20, 5));
 S.chest = svg(80, 72, shadow(40, 66, 32, 5) + toon(P('M8 30H72V64H8Z'), PAL.woodDark) + toon(P('M8 30Q8 8 40 8Q72 8 72 30Z'), PAL.wood) +
   line('M8 30H72', OL, 3) + toon(P('M18 8H26V64H18Z') + P('M54 8H62V64H54Z'), PAL.gold, { sw: 3 }) +
   toon(P('M32 26H48V44H32Z'), PAL.gold, { sw: 4 }) + `<circle cx="40" cy="33" r="3" fill="${OL}"/>` + line('M40 35V40', OL, 2.5));

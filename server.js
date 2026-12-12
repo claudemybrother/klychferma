@@ -34,7 +34,7 @@ function publicConfig() {
       rustySellFactor: C.BALANCE.rustySellFactor, maxPaidPlots: C.BALANCE.maxPaidPlots,
       neighborWatersPerDay: C.BALANCE.neighborWatersPerDay, tossesPerDay: C.BALANCE.tossesPerDay },
     sprites: scan(path.join(PUBLIC, 'assets', 'sprites'), ['.png', '.webp', '.svg']),
-    themes: C.THEMES, signMax: C.FARM_SIGN_MAX,
+    themes: C.THEMES, signMax: C.FARM_SIGN_MAX, gameLink: require('./src/social').gameLink(), social: require('./src/config/social'),
     themeAssets: Object.fromEntries(C.THEMES.map(t => [t.id, scan(path.join(PUBLIC, 'assets', 'themes', t.id), ['.png', '.webp', '.svg'])])),
     sfx: scan(path.join(PUBLIC, 'assets', 'sfx'), ['.ogg', '.mp3', '.wav']),
     devAuth: auth.DEV_AUTH, devPayments: pay.DEV, ovkUrl: ovk.OVK_URL,
@@ -92,7 +92,13 @@ async function handleApi(req, res, url) {
     if (!p) return [401, { error: 'Нужно войти заново' }];
     p.seen = Date.now();
     if (Number.isInteger(body.tz) && Math.abs(body.tz) <= 840) p.tz = body.tz;   // часовой пояс игрока (минуты к UTC) — для ночных семян
+    const lvl0 = p.level;
     const o = await h(q, p, body, ctx);
+    // после любого действия: награда за приглашение (если дорос) и предложения «похвастаться» (создаёт сервер)
+    const Social = require('./src/social');
+    const inv = await Social.checkInviteReward(q, p);
+    const brags = await Social.flushOffers(q, p, lvl0);
+    if (o && !o.__status) { if (brags.length) o.brags = brags; if (inv) o.inviteReward = inv; }
     await G.savePlayer(q, p);
     if (o && o.__status) { const { __status, ...rest } = o; return [__status, rest]; }
     return [200, o];

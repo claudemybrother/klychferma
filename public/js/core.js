@@ -51,6 +51,9 @@ async function api(path, body = {}) {
   let j = {}; try { j = await r.json(); } catch (e) {}
   if (r.status === 401 && path !== '/api/login') { TOKEN = ''; store.set('kf_token', ''); if (G.me) setTimeout(() => location.reload(), 1500); }
   if (!r.ok || j.ok === false) throw Object.assign(new Error(j.error || 'Ошибка ' + r.status), { status: r.status, data: j });
+  // поводы похвастаться и награда за приглашение приходят с любым ответом
+  if (j.brags && typeof onBrags === 'function') setTimeout(() => onBrags(j.brags), 1200);
+  if (j.inviteReward) setTimeout(() => showLoot('Подарок за дружбу!', { seeds: j.inviteReward.reward.seeds, label: 'Приглашённый друг вырос — подарки обоим' }), 800);
   return j;
 }
 
