@@ -51,6 +51,7 @@ function applyState(st, opts = {}) {
   G.me = st.me; G.plots = st.plots; G.inv = st.inventory; G.col = st.collection; G.lying = st.lying || []; G.decor = st.decor || [];
   G.lastStateAt = Date.now();
   if (st.extra) G.extra = st.extra;
+  if ((st.weather || st.merchant) && typeof onWeatherState === 'function') onWeatherState(st);
   if (G.mode === 'home') syncScene();
   Eng.setCostume(G.me.costume);
   renderHud(opts);
@@ -192,7 +193,7 @@ function renderPlotCard() {
     : p.state === 'growing' ? (p.sleeping ? 'Ночное семя спит до ' + String(CFG.mods.night.from).padStart(2, '0') + ':00' : 'Созреет через ' + (p.ripeAt ? fmtLeft(p.ripeAt - now()) : '…'))
     : p.state === 'ripe' ? 'Созрело! ×' + p.left : 'Заржавело — продаётся дешевле, ×' + p.left;
   const marks = p.state === 'empty' ? [] : [
-    (p.selfWatered || p.nbWatered) ? '💧 полита' : 'не полита', p.fert ? '🌱 удобрена' : null, p.springNear ? '💦 рядом ключ-родник' : null].filter(Boolean);
+    (p.selfWatered || p.nbWatered) ? '💧 полита' : 'не полита', p.fert ? '🌱 удобрена' : null, p.springNear ? '💦 рядом ключ-родник' : null, p.wx === 'storm' ? '⚡ посажена в грозу' : p.wx === 'snow' ? '❄ посажена в снегопад' : null].filter(Boolean);
   const bonus = (p.selfWatered || p.nbWatered ? CFG.mods.water : 0) + (p.fert ? CFG.mods.fertilizer : 0) + (p.springNear ? CFG.mods.springNear : 0);
   const acts = plotActions(p);
   c.innerHTML = `<div class="pc-head">${img(sd ? seedSpr(sd.id) : 'plot', '', 'style="width:36px;height:42px"')}<div><b>${esc(sd ? sd.name : 'Грядка')}</b><small>${esc(status)}</small></div></div>

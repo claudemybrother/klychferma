@@ -658,6 +658,25 @@ S.fish_spot = svg(96, 128, shadow(48, 120, 38, 7) + toon(P('M44 40H52V120H44Z'),
 S.bobber = svg(64, 80, toon(P('M32 4V20') + P('M32 20C44 20 52 32 52 44C52 60 42 72 32 72C22 72 12 60 12 44C12 32 20 20 32 20Z'), PAL.red, { sw: 4 }) +
   `<path d="M12 46H52C52 60 42 72 32 72C22 72 12 60 12 46Z" fill="#fff" stroke="${OL}" stroke-width="4"/>` + line('M32 2V20', OL, 4) + hl('M20 34C22 28 26 25 30 24C27 28 24 32 23 38Z'));
 
+
+// ======================= ПОГОДА (иконки 64×64) И ТОРГОВЕЦ =======================
+const cloud = (x, y, k, c = PAL.white) => toon(P(`M${x} ${y + 14 * k}C${x - 14 * k} ${y + 14 * k} ${x - 14 * k} ${y - 6 * k} ${x} ${y - 4 * k}C${x + 2 * k} ${y - 16 * k} ${x + 22 * k} ${y - 18 * k} ${x + 26 * k} ${y - 6 * k}C${x + 40 * k} ${y - 8 * k} ${x + 42 * k} ${y + 14 * k} ${x + 28 * k} ${y + 14 * k}Z`), c, { sw: 4 });
+S.wx_clear = svg(64, 64, `<g stroke="${OL}" stroke-width="7" stroke-linecap="round">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M32 6V12" transform="rotate(${a} 32 32)"/>`).join('')}</g>` +
+  `<g stroke="#ffd23d" stroke-width="3.5" stroke-linecap="round">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M32 6V12" transform="rotate(${a} 32 32)"/>`).join('')}</g>` + toon(P(circ(32, 32, 14)), PAL.gold, { sw: 4 }) + hl('M23 28C24 23 28 20 32 20C29 23 26 26 25 31Z'));
+S.wx_rain = svg(64, 64, cloud(14, 22, 1, { base: '#e6eef6', shade: '#a9b8c8' }) + [14, 28, 42].map((x, i) => toon(P(`M${x} ${44 + i % 2 * 4}C${x - 4} ${52 + i % 2 * 4} ${x - 4} ${56 + i % 2 * 4} ${x} ${56 + i % 2 * 4}C${x + 4} ${56 + i % 2 * 4} ${x + 4} ${52 + i % 2 * 4} ${x} ${44 + i % 2 * 4}Z`), PAL.water, { sw: 3 })).join(''));
+S.wx_storm = svg(64, 64, cloud(14, 20, 1, { base: '#9aa6b8', shade: '#5f6b7e' }) + toon(P('M34 30L22 46H32L26 62L44 40H34L40 30Z'), PAL.yellow, { sw: 4 }));
+S.wx_fog = svg(64, 64, cloud(16, 18, .9, { base: '#f2f4f6', shade: '#c4ccd4' }) + ['M8 40H44', 'M18 48H56', 'M6 56H40'].map(d => line(d, OL, 7) + line(d, '#dfe6ec', 3.5)).join(''));
+S.wx_snow = svg(64, 64, cloud(14, 20, 1) + [[18, 46], [34, 52], [48, 44]].map(([x, y]) => `<g stroke="${OL}" stroke-width="5" stroke-linecap="round"><path d="M${x - 6} ${y}H${x + 6}M${x} ${y - 6}V${y + 6}M${x - 4} ${y - 4}L${x + 4} ${y + 4}M${x + 4} ${y - 4}L${x - 4} ${y + 4}"/></g><g stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M${x - 6} ${y}H${x + 6}M${x} ${y - 6}V${y + 6}M${x - 4} ${y - 4}L${x + 4} ${y + 4}M${x + 4} ${y - 4}L${x - 4} ${y + 4}"/></g>`).join(''));
+S.wx_wind = svg(64, 64, ['M6 22H38C46 22 48 12 42 10C38 9 35 12 36 15', 'M6 34H50C58 34 60 44 54 46C50 47 47 44 48 41', 'M10 46H30'].map(d => line(d, OL, 8) + line(d, '#e8f4ff', 4)).join('') +
+  toon(P('M46 52C50 48 56 50 56 54C52 58 48 58 46 52Z'), PAL.leaf, { sw: 3 }));
+// Бродячий торговец: человечек с огромным рюкзаком, увешанным ключами
+S.merchant = svg(80, 104, shadow(40, 98, 28, 6) +
+  toon(P('M40 20Q66 20 68 46V84Q68 92 60 92H44Z'), { base: '#b5793c', shade: '#7e4f22' }) + line('M50 40H66M50 56H66M50 72H66', '#7e4f22', 3) +
+  toon(P('M56 30L60 26L64 30L60 34Z') + P('M58 46L62 42L66 46L62 50Z'), PAL.gold, { sw: 2.5 }) +
+  toon(P('M22 56H46V90H22Z'), { base: '#5a8fd0', shade: '#36609a' }) + toon(P('M24 90H32V98H24Z') + P('M36 90H44V98H36Z'), PAL.rubber, { sw: 3 }) +
+  toon(P(circ(34, 40, 14)), PAL.skin, { sw: 4 }) + `<circle cx="30" cy="40" r="2.2" fill="${OL}"/><circle cx="39" cy="40" r="2.2" fill="${OL}"/>` + line('M30 47Q34 50 38 47', OL, 2.5) +
+  toon(P('M16 30Q34 14 52 30Q34 26 16 30Z') + P('M24 28Q34 8 44 28Z'), { base: '#7a4ab8', shade: '#4e2b82' }, { sw: 4 }) + toon(P('M30 22L34 14L38 22Z'), PAL.gold, { sw: 2 }));
+
 // «Ключ дружбы» — награда за приглашённого друга: ключ с бородкой-сердцем на постаменте
 S.decor_friendship = svg(64, 96, shadow(32, 90, 22, 5) + toon(P('M12 66H52V88H12Z'), { base: '#e8a0c0', shade: '#b06088' }, { sw: 4 }) + line('M14 72H50', '#fff', 2) +
   `<g transform="translate(10 -2) scale(.46)">` + toon(P('M48 46C26 34 14 24 14 14C14 6 20 2 27 2C34 2 40 6 48 14C56 6 62 2 69 2C76 2 82 6 82 14C82 24 70 34 48 46Z') + P('M44 40H52V128H44Z') + P('M52 104H66V128H52Z'), PAL.gold, { sw: 8 }) +

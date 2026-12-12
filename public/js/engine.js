@@ -209,6 +209,7 @@ const Eng = (() => {
   function frame(t) {
     const dt = Math.min(0.05, (t - last) / 1000); last = t;
     update(dt, t);
+    stepWeather(dt, t);
     render(t);
     if (running) requestAnimationFrame(frame);
   }
@@ -297,6 +298,7 @@ const Eng = (() => {
     drawParticles(false);
     drawNight(t);
     drawParticles(true);
+    drawWeather(t);
     // слой подписей — поверх всего, включая ночь (читается на любой теме и в темноте)
     ctx.setTransform(z * DPR, 0, 0, z * DPR, (VW / 2 - cam.x * z) * DPR, (VH / 2 - cam.y * z) * DPR);
     for (const f of UI) f();
@@ -477,6 +479,53 @@ const Eng = (() => {
       ctx.restore();
     }
   }
+// ---------- погода (общая для всех ферм; вид зависит от темы) ----------
+  let WX = 'clear', flash = 0, nextBolt = 0;
+  const wparts = [];
+  const WMAX = { rain: 150, storm: 190, snow: 110, wind: 36, fog: 0, clear: 0 };
+  function stepWeather(dt, t) {
+    const indoor = TH && TH.indoor, px = pixel();
+    let max = WMAX[WX] || 0; if (indoor && (WX === 'rain' || WX === 'storm')) max = Math.round(max / 5);
+    if (REDUCED) max = Math.ceil(max / 3);
+    while (wparts.length < max) wparts.push(newDrop(true));
+    if (wparts.length > max) wparts.length = max;
+    for (const q of wparts) { q.x += q.vx * dt; q.y += q.vy * dt; q.age += dt; if (q.y > VH + 20 || q.x > VW + 40 || q.x < -40 || q.age > q.life) Object.assign(q, newDrop(false)); }
+    if (WX === 'storm' && t > nextBolt) { flash = indoor ? .35 : 1; nextBolt = t + 6000 + Math.random() * 9000; api.onThunder && api.onThunder(); }
+    flash = Math.max(0, flash - dt * 2.2);
+  }
+  function newDrop(anywhere) {
+    const indoor = TH && TH.indoor, y = anywhere ? Math.random() * VH : -10, x = Math.random() * (VW + 80) - 40;
+    if (WX === 'rain' || WX === 'storm') return indoor
+      ? { k: 'drip', x, y, vx: 0, vy: 260 + Math.random() * 80, age: 0, life: 9 }
+      : { k: 'rain', x, y, vx: WX === 'storm' ? -160 : -60, vy: 620 + Math.random() * 220, age: 0, life: 9 };
+    if (WX === 'snow') return { k: indoor ? 'ash' : 'snow', x, y, vx: (Math.random() - .5) * 30, vy: 30 + Math.random() * 40, s: 1.5 + Math.random() * 2.5, age: 0, life: 40 };
+    if (WX === 'wind') { const c = TH && TH.id === 'autumn' ? ['#e0662a', '#f0a030', '#c8402a'] : TH && TH.indoor ? ['#bdb3a2', '#d8d0c0'] : TH && TH.id === 'garage' ? ['#d8d2c0', '#b9b2a0', '#8fa0b0'] : ['#7fc04a', '#5aa83a', '#a6d860'];
+      return { k: TH && TH.id === 'garage' ? 'paper' : 'leaf', x: anywhere ? Math.random() * VW : -30, y: Math.random() * VH, vx: 220 + Math.random() * 160, vy: (Math.random() - .3) * 40, r: Math.random() * 6, age: 0, life: 8, c: c[Math.floor(Math.random() * c.length)] }; }
+    return { k: 'none', x, y, vx: 0, vy: 0, age: 0, life: 0 };
+  }
+  function drawWeather(t) {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const px = pixel(), indoor = TH && TH.indoor;
+    if (WX === 'rain' || WX === 'storm') { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = WX === 'storm' ? 'rgba(95,105,140,.42)' : 'rgba(150,165,195,.28)'; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = 'source-over'; }
+    if (WX === 'fog') {
+      ctx.fillStyle = indoor ? 'rgba(200,190,170,.30)' : 'rgba(235,240,245,.36)'; ctx.fillRect(0, 0, VW, VH);
+      for (let i = 0; i < 5; i++) { const x = ((t / 60 + i * 260) % (VW + 400)) - 200, y = VH * (0.15 + i * 0.18), r = 220;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+    }
+    for (const q of wparts) {
+      if (q.k === 'rain') { ctx.strokeStyle = 'rgba(210,230,255,.55)'; ctx.lineWidth = px ? 2 : 1.3; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x + q.vx * .025, q.y + q.vy * .025); ctx.stroke(); }
+      else if (q.k === 'drip') { ctx.fillStyle = 'rgba(160,200,230,.8)'; ctx.fillRect(Math.round(q.x), Math.round(q.y), 2, 7); }
+      else if (q.k === 'snow' || q.k === 'ash') { ctx.fillStyle = q.k === 'ash' ? 'rgba(190,180,170,.8)' : 'rgba(255,255,255,.92)'; const x = q.x + Math.sin(t / 700 + q.y / 40) * 8;
+        if (px) ctx.fillRect(Math.round(x / 3) * 3, Math.round(q.y / 3) * 3, 3, 3); else { ctx.beginPath(); ctx.arc(x, q.y, q.s, 0, 7); ctx.fill(); } }
+      else if (q.k === 'leaf' || q.k === 'paper') { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r + t / 300); ctx.fillStyle = q.c;
+        if (q.k === 'paper' || px) ctx.fillRect(-4, -3, 8, 6); else { ctx.beginPath(); ctx.moveTo(0, -5); ctx.quadraticCurveTo(5, 0, 0, 5); ctx.quadraticCurveTo(-5, 0, 0, -5); ctx.fill(); } ctx.restore(); }
+    }
+    if (flash > 0) {
+      ctx.fillStyle = indoor ? `rgba(255,220,150,${(flash * .35).toFixed(3)})` : `rgba(240,245,255,${(flash * .6).toFixed(3)})`; ctx.fillRect(0, 0, VW, VH);
+      if (!indoor && flash > .7) { ctx.strokeStyle = '#fffbe0'; ctx.lineWidth = 3; ctx.beginPath(); let x = VW * (.2 + (nextBolt % 1000) / 1600), y = 0; ctx.moveTo(x, y);
+        while (y < VH * .55) { x += (Math.random() - .5) * 60; y += 30 + Math.random() * 30; ctx.lineTo(x, y); } ctx.stroke(); }
+    }
+  }
   function drawNight(t) {
     const tint = TH && TH.tint ? TH.tint[tod] : (tod === 'day' ? null : tod === 'night' ? 'rgba(40,52,130,.78)' : 'rgba(255,170,110,.55)');
     const LT = (TH && TH.lights) || {}, power = tod === 'night' ? (LT.night ?? .55) : tod === 'sunset' ? (LT.night ?? .55) * .45 : (LT.day || 0);
@@ -595,6 +644,8 @@ const Eng = (() => {
     },
     setExtra(list) { farm.extra = list; },
     setTod(t) { tod = t; },
+    setWeather(id) { if (id === WX) return; WX = id || 'clear'; wparts.length = 0; },
+    weather: () => WX,
     setTheme(id) { if (TH && TH.id === id) return; loadTheme(id); cache.clear(); chunks = new Map(); parts.length = 0; buildNature(); },
     theme: () => TH,
     setCostume(c) { hero.costume = c || 'default'; },

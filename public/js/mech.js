@@ -38,11 +38,13 @@ Extra.add(() => {
     list.push({ ty: c.y, x: c.x * T, y: c.y * T - 30, w: T, h: T + 30, hit: { type: 'chest', chest: c },
       extraDraw: (ctx, t, draw) => {
         const bob = Math.sin(t / 500 + c.id) * 2;
+        const foggy = Eng.weather() === 'fog'; if (foggy) ctx.globalAlpha = .3;     // в тумане сундуки еле видно
         draw('chest', c.x * T + 4, c.y * T + 10, 56, 50);
         // над сундуком — какой ключ нужен
         ctx.fillStyle = '#fff'; ctx.strokeStyle = '#3b2314'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(c.x * T + 32, c.y * T - 10 + bob, 17, 0, 7); ctx.fill(); ctx.stroke();
         draw(keySpr(c.lock), c.x * T + 18, c.y * T - 24 + bob, 28, 28);
+        ctx.globalAlpha = 1;
       } });
   }
   if (G.extra.gnomeUntil > now() && G.plots.length) {

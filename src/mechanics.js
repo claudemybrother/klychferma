@@ -35,6 +35,12 @@ async function grant(q, p, r) {
   if (r.label) out.label = r.label;
   return out;
 }
+// туман: сундуки еле видно, зато монет в них больше
+function fogLoot(loot) {
+  if (require('./weather').weatherAt() !== 'fog' || loot.coins === undefined) return loot;
+  const k = require('./config/weather').WEATHER.fogChestCoinsMult, c = loot.coins;
+  return { ...loot, coins: Array.isArray(c) ? [Math.round(c[0] * k), Math.round(c[1] * k)] : Math.round(c * k), label: loot.label || 'Туманный бонус: монет больше!' };
+}
 function requireZone(p, zone) { if (!G.openZones(p).includes(zone)) fail('Эта зона ещё закрыта'); }
 
 // ---------- задания ----------
@@ -206,7 +212,7 @@ async function openChest(q, p, id) {
   await G.invAdd(q, p.id, item, -1);
   await q('UPDATE chests SET opened=1 WHERE id=$1', [c.id]);
   const tier = M.CHESTS.tiers.find(t => t[1] === c.tier);
-  const got = await grant(q, p, tier[2]);
+  const got = await grant(q, p, fogLoot(tier[2]));
   await track(q, p, 'chest');
   return { id: Number(c.id), used: item, ...got };
 }
@@ -286,4 +292,4 @@ async function extraState(q, p) {
 }
 
 module.exports = { track, grant, questList, claimQuest, dailyLogin, smelt, disassemble, sharpen, hireGnome, addGnome, simulateGnome, dig, spawnChests, chestsOf, openChest,
-  tradeOffer, tradesOf, tradeRespond, tradeCancel, gift, extraState };
+  tradeOffer, tradesOf, tradeRespond, tradeCancel, gift, extraState, fogLoot };

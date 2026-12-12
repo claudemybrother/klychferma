@@ -81,6 +81,11 @@ const KEYS = [
     desc: 'Тот самый. Продашь — получишь случайный бонус.', effect: 'bonus' },
   { id: 'heart', name: 'Ключ от сердца', rarity: 'legendary', sell: 500, xp: 120, seeds: ['night', 'mystery'],
     desc: 'Подходит только к одному замку. Подбирать не советуем.' },
+  // ---------- «наэлектризованные»: растут из семян, но в грозу — гораздо чаще (тег storm) ----------
+  { id: 'zap', name: 'Наэлектризованный ключ', rarity: 'rare', sell: 150, xp: 24, weight: 0.4, seeds: ['shiny', 'night', 'mystery'], tags: ['storm'],
+    desc: 'Бьёт током каждого, кто скажет «да это просто ключ».' },
+  { id: 'thunder', name: 'Ключ от грозовой тучи', rarity: 'epic', sell: 270, xp: 48, weight: 0.4, seeds: ['night', 'mystery'], tags: ['storm'],
+    desc: 'Если потерять — пойдёт дождь. Проверено на огурцах.' },
   // ---------- водяные: только с рыбалки на Пруду-роднике (из семян не растут) ----------
   { id: 'boathouse', name: 'Ключ от лодочной станции', rarity: 'common', sell: 14, xp: 3, seeds: [], fromSeeds: false, tags: ['water'], source: 'fishing',
     desc: 'Станцию закрыли в 1998-м. Лодки до сих пор ждут.' },

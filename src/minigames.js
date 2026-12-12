@@ -97,7 +97,7 @@ async function lockSet(q, p, id, pin) {
       if (!c) fail('Сундука уже нет');
       await q('UPDATE chests SET opened=1 WHERE id=$1', [c.id]);
       const tier = M2.CHESTS.tiers.find(t => t[1] === c.tier);
-      const got = await Mech.grant(q, p, tier[2]);
+      const got = await Mech.grant(q, p, Mech.fogLoot(tier[2]));
       await Mech.track(q, p, 'chest');
       return { ok: true, won: true, chest: Number(c.id), loot: got };
     }
@@ -183,4 +183,6 @@ async function sellJunk(q, p, id) {
   return { coins: j.sell * n };
 }
 
-module.exports = { buyPick, craftPick, lockStart, lockMove, lockSet, lockQuit, fishState, fishCast, fishHook, sellJunk };
+async function addBait(q, p, n) { const f = await fishRow(q, p); f.bait += n; await saveFish(q, p, f); }
+
+module.exports = { addBait, buyPick, craftPick, lockStart, lockMove, lockSet, lockQuit, fishState, fishCast, fishHook, sellJunk };

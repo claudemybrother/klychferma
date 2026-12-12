@@ -14,6 +14,7 @@ const RANK = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 (async () => {
   const tag = Date.now().toString(36).slice(-4);
   const A = await login('Вася ' + tag), Bt = await login('Петя ' + tag);
+  await api(A, '/api/dev/weather', { id: 'clear' });   // остальные проверки — при ясной погоде (снег/дождь меняют время роста)
   section('Старт и магазин семян');
   let s = await api(A, '/api/state', { tz: 180 });
   ok(s.me.coins === 90 && s.login && s.plots.length === 6 && s.inventory['seed:plain'] === 3, 'старт: 60 монет + 30 за первый вход, 6 грядок, 3 обычных семени');
@@ -274,7 +275,40 @@ const RANK = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
   const cfg = await fetch(BASE + '/api/config').then(x => x.json());
   ok(cfg.donate.every(d => d.price >= 1 && d.price <= 13), 'все цены доната в пределах 1–13 голосов');
 
-section('Этап 3: взлом замков и рыбалка');
+section('Этап 4: погода и бродячий торговец');
+  const Wp = await login('Метеоролог ' + tag);
+  await api(Wp, '/api/dev/coins'); await api(Wp, '/api/dev/coins');
+  r = await api(Wp, '/api/weather');
+  ok(r.ok && r.weather.now.id && r.weather.forecast.length === 4, 'погода сейчас: ' + r.weather.now.name + ', прогноз: ' + r.weather.forecast.map(f => f.name).join(' → '));
+  await api(Wp, '/api/buy-seed', { seed: 'plain', qty: 4 });
+  await api(Wp, '/api/plant', { plot: 3, seed: 'plain' });     // первая посадка в обучении — ускоренная, её пропускаем
+  await api(Wp, '/api/dev/weather', { id: 'rain' });
+  await api(Wp, '/api/plant', { plot: 0, seed: 'plain' });
+  r = await api(Wp, '/api/dev/time', { ms: 60e3 });
+  ok(r.state.plots[0].selfWatered, 'дождь сам полил растущую грядку');
+  r = await api(Wp, '/api/water', { plot: 0 });
+  ok(!r.ok && /уже/.test(r.error), 'после дождя поливать уже не нужно: ' + r.error);
+  await api(Wp, '/api/dev/weather', { id: 'storm' });
+  r = await api(Wp, '/api/plant', { plot: 1, seed: 'plain' });
+  ok(r.ok && r.plot.wx === 'storm', 'посадка в грозу помечена — «наэлектризованные» ключи станут вероятнее');
+  await api(Wp, '/api/dev/weather', { id: 'snow' });
+  r = await api(Wp, '/api/plant', { plot: 2, seed: 'plain' });
+  const plainMs = require('../src/config').SEED_BY_ID.plain.time * 1000, snowMs = r.plot.ripeAt - r.plot.plantedAt;
+  ok(r.ok && r.plot.wx === 'snow' && Math.abs(snowMs - plainMs * require('../src/config/weather').WEATHER.snowGrowMult) < 2000, `в снег растёт дольше: ${Math.round(snowMs / 1e3)} с вместо ${plainMs / 1e3} с`);
+  await api(Wp, '/api/dev/weather', { id: 'clear' });
+  // торговец
+  r = await api(Wp, '/api/dev/merchant', { on: true });
+  ok(r.merchant.here && r.merchant.offers.length === 3 && r.merchant.until > Date.now(), 'пришёл торговец: ' + r.merchant.offers.map(o => o.label + ' за ' + o.price).join('; '));
+  const coins0 = (await api(Wp, '/api/state')).me.coins, off = r.merchant.offers[0];
+  r = await api(Wp, '/api/merchant/buy', { idx: 0 });
+  ok(r.ok && r.state.me.coins === coins0 - off.price && r.state.merchant.offers[0].left === 0, 'купил у торговца «' + off.label + '»');
+  r = await api(Wp, '/api/merchant/buy', { idx: 0 });
+  ok(!r.ok, 'второй раз то же предложение не купить');
+  r = await api(Wp, '/api/merchant/buy', { idx: 7 });
+  ok(!r.ok, 'несуществующий товар не купить');
+  await api(Wp, '/api/dev/merchant', { on: false });
+
+  section('Этап 3: взлом замков и рыбалка');
   const L = await login('Взломщик ' + tag);
   for (let i = 0; i < 8; i++) await api(L, '/api/dev/coins');        // 8000 монет, 9+ уровень
   r = await api(L, '/api/dev/time', { ms: 4 * 3600e3 });
@@ -369,6 +403,7 @@ section('Этап 3: взлом замков и рыбалка');
   ok(!r.ok && /не чаще/.test(r.error), 'лимит постов в сутки: ' + r.error);
 
   section('Донат (DEV_PAYMENTS=1)');
+  await api(A, '/api/dev/weather', { id: null });
   r = await api(A, '/api/donate/prepare', { item: 'plot' });
   ok(r.ok && r.price === 5, 'подготовка покупки грядки: цена 5 с сервера');
   const sig = 'dev,' + Math.random().toString(36).slice(2);

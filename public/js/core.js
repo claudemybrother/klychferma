@@ -138,6 +138,7 @@ const SYN = {
   error: (c, d) => { tone(c, d, { f: 220, f2: 150, type: 'square', d: 0.18, v: 0.1 }); tone(c, d, { f: 160, type: 'square', t: 0.12, d: 0.2, v: 0.08 }); },
   whoosh: (c, d) => noise(c, d, { f: 400, f2: 3000, d: 0.5, v: 0.2, q: 0.7 }),
   pop: (c, d) => tone(c, d, { f: 400, f2: 900, type: 'sine', d: 0.1, v: 0.2 }),
+  thunder: (c, d) => { noise(c, d, { type: 'lowpass', f: 300, f2: 80, d: 2.2, v: 0.5 }); noise(c, d, { type: 'lowpass', f: 900, f2: 200, t: 0.05, d: 0.5, v: 0.25 }); },
   // мини-игры
   pin: (c, d) => tone(c, d, { f: 2400, f2: 1900, type: 'triangle', d: 0.03, v: 0.05 }),
   tremble: (c, d) => { for (let i = 0; i < 4; i++) tone(c, d, { f: 140 + Math.random() * 30, type: 'square', t: i * 0.035, d: 0.03, v: 0.05 }); },

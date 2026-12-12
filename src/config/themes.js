@@ -14,6 +14,7 @@
 //  pixel:  true — пиксельная отрисовка (ретро).
 //  sign:   стиль таблички с названием фермы (цвет текста, шрифт).
 // =====================================================================
+// indoor: true — «под крышей»: дождь показывается редкой капелью с потолка, снег — пылью/пеплом, молния — далёкой вспышкой
 const THEMES = [
   { id: 'village', name: 'Деревня', desc: 'Тот самый огород: трава, яблони и будка ключника.', price: { coins: 0 },
     ground: { path: '#e9c98c', pathEdge: '#c9a062', water: '#56b4e8', shore: '#e9d6a0', soil: '#9c6a3c', furrow: '#7a4a22', soilEdge: '#5f3a1b', bg: '#5a9a3a' },
@@ -36,7 +37,7 @@ const THEMES = [
     music: { tempo: 100, wave: 'square', mel: [64, 0, 64, 67, 0, 69, 67, 0, 64, 0, 62, 0, 60, 0, 0, 0, 64, 0, 64, 67, 0, 71, 69, 0, 67, 0, 64, 0, 62, 0, 0, 0], bass: [40, 40, 47, 47, 45, 45, 43, 47] },
     step: 'asphalt', sign: { color: '#f4f4f4', font: 'stencil' } },
 
-  { id: 'keyhole', name: 'Внутри замочной скважины', desc: 'Мир внутри замка: шестерёнки, латунные штифты и пружины, тихое тиканье.', donate: 'theme_keyhole',
+  { id: 'keyhole', name: 'Внутри замочной скважины', desc: 'Мир внутри замка: шестерёнки, латунные штифты и пружины, тихое тиканье.', donate: 'theme_keyhole', indoor: true,
     ground: { path: '#c9a24a', pathEdge: '#8a6a22', water: '#7a6040', shore: '#b08a3a', soil: '#6a5030', furrow: '#4a3418', soilEdge: '#2c1e0c', bg: '#7a5e2a' },
     tint: { day: 'rgba(255,230,170,.3)', sunset: 'rgba(255,170,90,.5)', night: 'rgba(40,30,20,.8)' }, lights: { night: 0.75 },
     particles: { type: 'sparks', max: 20 },
@@ -50,7 +51,7 @@ const THEMES = [
     music: { tempo: 132, wave: 'square', chip: true, mel: [72, 76, 79, 84, 79, 76, 72, 0, 74, 77, 81, 86, 81, 77, 74, 0, 72, 76, 79, 84, 86, 84, 79, 76, 77, 74, 71, 74, 72, 0, 0, 0], bass: [48, 48, 50, 50, 48, 48, 43, 48] },
     step: 'blip', sign: { color: '#fff', font: 'pixel' } },
 
-  { id: 'dungeon', name: 'Подземелье хранителя', desc: 'Каменный пол, факелы, паутина, сундуки и грядки в каменных кадках.', donate: 'theme_dungeon',
+  { id: 'dungeon', name: 'Подземелье хранителя', desc: 'Каменный пол, факелы, паутина, сундуки и грядки в каменных кадках.', donate: 'theme_dungeon', indoor: true,
     ground: { path: '#7d7a72', pathEdge: '#4d4a44', water: '#2e4f5e', shore: '#5d5a52', soil: '#4a3a2c', furrow: '#2f241a', soilEdge: '#1a1410', bg: '#3e3b36' },
     tint: { day: 'rgba(120,110,140,.45)', sunset: 'rgba(130,90,110,.6)', night: 'rgba(20,15,35,.85)' }, lights: { night: 0.9, day: 0.5, flicker: true },
     particles: { type: 'embers', max: 22 },

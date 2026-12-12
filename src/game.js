@@ -2,6 +2,8 @@
 // Функции получают q(sql, params) внутри транзакции и объект игрока p (сохраняется роутером).
 const crypto = require('crypto');
 const C = require('./config');
+const Weather = require('./weather');
+const { WEATHER: WX } = require('./config/weather');
 const hooks = require('./hooks');
 
 const { BALANCE: B, KEY_BY_ID, SEED_BY_ID, MODS, RARITY_ORDER, MAP, DECOR_BY_ID } = C;
@@ -93,7 +95,7 @@ function toPlot(r) {
     idx: Number(r.idx), x: Number(r.x), y: Number(r.y), seed: r.seed, planted_at: Number(r.planted_at), grow_ms: Number(r.grow_ms), boost_ms: Number(r.boost_ms),
     self_watered: Number(r.self_watered), nb_watered: Number(r.nb_watered), yield: Number(r.yield), taken: Number(r.taken), fx_done: Number(r.fx_done),
     roll_r: Number(r.roll_r), roll_k: Number(r.roll_k), fert: Number(r.fert), spring_near: Number(r.spring_near), night: Number(r.night), tz: Number(r.tz),
-    out_key: r.out_key || null,
+    out_key: r.out_key || null, wx: r.wx || null,
   };
 }
 async function loadPlots(q, pid) {
@@ -101,15 +103,15 @@ async function loadPlots(q, pid) {
   return new Map(r.rows.map(x => [Number(x.idx), toPlot(x)]));
 }
 async function savePlot(q, pid, pl) {
-  await q(`INSERT INTO plots(player_id,idx,key,seed,planted_at,grow_ms,boost_ms,self_watered,nb_watered,yield,taken,fx_done,roll_r,roll_k,fert,spring_near,night,tz,out_key,x,y)
-           VALUES($1,$2,NULL,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+  await q(`INSERT INTO plots(player_id,idx,key,seed,planted_at,grow_ms,boost_ms,self_watered,nb_watered,yield,taken,fx_done,roll_r,roll_k,fert,spring_near,night,tz,out_key,x,y,wx)
+           VALUES($1,$2,NULL,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
            ON CONFLICT(player_id,idx) DO UPDATE SET key=NULL,seed=$3,planted_at=$4,grow_ms=$5,boost_ms=$6,self_watered=$7,nb_watered=$8,yield=$9,taken=$10,fx_done=$11,
-             roll_r=$12,roll_k=$13,fert=$14,spring_near=$15,night=$16,tz=$17,out_key=$18`,
+             roll_r=$12,roll_k=$13,fert=$14,spring_near=$15,night=$16,tz=$17,out_key=$18,wx=$21`,
     [pid, pl.idx, pl.seed, pl.planted_at, pl.grow_ms, pl.boost_ms, pl.self_watered, pl.nb_watered, pl.yield, pl.taken, pl.fx_done,
-      pl.roll_r, pl.roll_k, pl.fert, pl.spring_near, pl.night, pl.tz, pl.out_key, pl.x, pl.y]);
+      pl.roll_r, pl.roll_k, pl.fert, pl.spring_near, pl.night, pl.tz, pl.out_key, pl.x, pl.y, pl.wx || null]);
 }
 const clearPlot = (idx, pl) => ({ idx, x: pl ? pl.x : null, y: pl ? pl.y : null, seed: null, planted_at: null, grow_ms: null, boost_ms: 0, self_watered: 0, nb_watered: 0, yield: 0, taken: 0, fx_done: 0,
-  roll_r: null, roll_k: null, fert: 0, spring_near: 0, night: 0, tz: 180, out_key: null });
+  roll_r: null, roll_k: null, fert: 0, spring_near: 0, night: 0, tz: 180, out_key: null, wx: null });
 
 function plotState(pl, now) {
   if (!pl || !pl.seed) return 'empty';
@@ -154,7 +156,8 @@ function resolve(pl, { forceRare = false, noSpring = false } = {}) {
   for (let i = rank(rarity); !pool.length && i > 0; i--) { rarity = RARITY_ORDER[i - 1]; pool = keyPool(pl.seed, rarity); }
   if (!pool.length) pool = C.KEYS.filter(k => k.rarity === 'common' && k.fromSeeds !== false);
   const springy = !noSpring && pl.spring_near;
-  const key = pickWeighted(pool.map(k => [k, (k.weight || 1) * (springy && (k.tags || []).includes('water') ? MODS.springWaterMult : 1)]), pl.roll_k);
+  const stormy = pl.wx === 'storm';      // посажено в грозу — «наэлектризованные» ключи (тег storm) чаще
+  const key = pickWeighted(pool.map(k => [k, (k.weight || 1) * (springy && (k.tags || []).includes('water') ? MODS.springWaterMult : 1) * (stormy && (k.tags || []).includes('storm') ? WX.stormKeyMult : 1)]), pl.roll_k);
   return { key, forced };
 }
 const pityForce = owner => owner.pity + 1 >= MODS.pity;
@@ -162,6 +165,15 @@ const pityForce = owner => owner.pity + 1 >= MODS.pity;
 // «Ленивые» события созревания: созревший ключ-родник ускоряет соседей и поднимает им шанс «водяных» ключей.
 async function settleFarm(q, owner, now = Date.now()) {
   const plots = await loadPlots(q, owner.id);
+  // дождь поливает все растущие грядки (погода детерминирована — смотрим, был ли дождь, пока грядка росла)
+  for (const pl of plots.values()) {
+    if (!pl.seed || pl.self_watered) continue;
+    const end = Math.min(now, ripeAt(pl));
+    const span = end > pl.planted_at ? Weather.rainSpans(pl.planted_at, end)[0] : null;
+    if (!span) continue;
+    pl.boost_ms += remaining(pl, span[0]) * B.selfWaterCut; pl.self_watered = 1; pl.rained = 1;
+    await savePlot(q, owner.id, pl);
+  }
   const cands = [...plots.values()].filter(pl => pl.seed && !pl.fx_done && ripeAt(pl) <= now).sort((a, b) => ripeAt(a) - ripeAt(b));
   for (const s of cands) {
     const out = resolve(s, { noSpring: true });
@@ -190,7 +202,7 @@ function plotView(pl, idx, now, owner) {
   const v = {
     idx, x: pl.x, y: pl.y, state: st, seed: pl.seed, plantedAt: pl.planted_at, ripeAt: Number.isFinite(ra) ? ra : null, rustAt: Number.isFinite(ra) ? rustAt(pl) : null,
     prog, night: !!pl.night, sleeping: !!pl.night && st === 'growing' && !isNightAt(pl.tz, now),
-    selfWatered: !!pl.self_watered, nbWatered: !!pl.nb_watered, fert: !!pl.fert, springNear: !!pl.spring_near,
+    wx: pl.wx || null, selfWatered: !!pl.self_watered, nbWatered: !!pl.nb_watered, fert: !!pl.fert, springNear: !!pl.spring_near,
     yield: pl.yield, left: pl.yield - pl.taken, aura: null,
   };
   // аура редкости — только в самом конце роста (интрига); сам ключ клиенту не отдаётся до сбора
@@ -249,7 +261,7 @@ async function fullState(q, p) {
   await Mech.spawnChests(q, p);
   const now = Date.now();
   return {
-    gnome, login, extra: await Mech.extraState(q, p),
+    gnome, login, extra: await Mech.extraState(q, p), weather: Weather.weatherView(now), merchant: await Weather.merchantView(q, p, now),
     now, me: await meView(q, p, now), plots: await farmView(q, p, now),
     inventory: await invAll(q, p.id), collection: await collectionOf(q, p.id), lying: await lyingOf(q, p.id), decor: await decorOf(q, p.id),
   };
@@ -273,8 +285,9 @@ async function plant(q, p, idx, seedId) {
   await invAdd(q, p.id, 'seed:' + s.id, -1);
   const now = Date.now();
   const quick = p.plants === 0 && p.tutorial < 99 && !s.night;     // первая посадка в обучении
-  const pl = { ...clearPlot(idx, cur), seed: s.id, planted_at: now, grow_ms: (quick ? B.tutorialGrowSec : s.time) * 1000, yield: s.yield,
-    roll_r: roll(), roll_k: roll(), night: s.night ? 1 : 0, tz: p.tz };
+  const wx = Weather.weatherAt(now);
+  const pl = { ...clearPlot(idx, cur), seed: s.id, planted_at: now, grow_ms: Math.round((quick ? B.tutorialGrowSec : s.time) * 1000 * (wx === 'snow' && !quick ? WX.snowGrowMult : 1)), yield: s.yield,
+    roll_r: roll(), roll_k: roll(), night: s.night ? 1 : 0, tz: p.tz, wx };
   await savePlot(q, p.id, pl);
   p.plants++;
   await track(q, p, 'plant');
@@ -285,7 +298,7 @@ async function water(q, p, idx) {
   const plots = await settleFarm(q, p), now = Date.now();
   const pl = checkPlot(p, plots, idx); idx = pl.idx;
   if (plotState(pl, now) !== 'growing') fail('Поливать можно только растущую грядку');
-  if (pl.self_watered) fail('Эту грядку ты уже поливал в этом цикле');
+  if (pl.self_watered) fail('Эта грядка уже полита (тобой или дождём)');
   pl.boost_ms += remaining(pl, now) * B.selfWaterCut;
   pl.self_watered = 1;
   await savePlot(q, p.id, pl);

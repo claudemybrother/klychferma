@@ -6,6 +6,7 @@ const Mech = require('./mechanics');
 const Lying = require('./lyingkey');
 const Social = require('./social');
 const Mini = require('./minigames');
+const Weather = require('./weather');
 const withState = f => async (q, p, b) => ({ ...(await f(q, p, b)), state: await G.fullState(q, p) });
 
 const routes = {
@@ -38,6 +39,10 @@ const routes = {
   '/api/fish/cast':    (q, p) => Mini.fishCast(q, p),
   '/api/fish/hook':    withState((q, p, b) => Mini.fishHook(q, p, b.id)),
   '/api/junk/sell':    withState((q, p, b) => Mini.sellJunk(q, p, String(b.id || ''))),
+  // погода и бродячий торговец
+  '/api/weather':      async () => ({ weather: Weather.weatherView() }),
+  '/api/merchant':     async (q, p) => ({ merchant: await Weather.merchantView(q, p) }),
+  '/api/merchant/buy': withState((q, p, b) => Weather.merchantBuy(q, p, b.idx)),
   // посты и приглашения
   '/api/brag/use':     (q, p, b) => Social.useOffer(q, p, b.id),
   '/api/invite/info':  (q, p) => Social.inviteInfo(q, p),
@@ -93,6 +98,8 @@ if (process.env.DEV_AUTH === '1') {
   // только для тестов: подсмотреть штифты и «подогнать» поклёвку
   routes['/api/dev/lockpins'] = async (q, p) => ({ pins: JSON.parse(((await q(`SELECT pins FROM lockpicks WHERE player_id=$1 AND state='active'`, [p.id])).rows[0] || {}).pins || '[]') });
   routes['/api/dev/fishbite'] = async (q, p, b) => { const r = (await q('SELECT cast_data FROM fishing WHERE player_id=$1', [p.id])).rows[0]; if (r && r.cast_data) { const c = JSON.parse(r.cast_data); c.bite = Date.now() - (Number(b.ago) || 0); await q('UPDATE fishing SET cast_data=$2 WHERE player_id=$1', [p.id, JSON.stringify(c)]); } return {}; };
+  routes['/api/dev/weather'] = async (q, p, b) => { Weather._force(b.id); return { weather: Weather.weatherView() }; };
+  routes['/api/dev/merchant'] = async (q, p, b) => { Weather._forceVisit(b.on !== false); return { merchant: await Weather.merchantView(q, p) }; };
   routes['/api/dev/quest'] = async (q, p) => { await Mech.questList(q, p); await q('UPDATE quests SET progress=99 WHERE player_id=$1 AND day=$2 AND slot=0', [p.id, G.dayNum()]); return { ok: true }; };
   routes['/api/dev/lying'] = async (q, p, b) => ({ event: await Lying.spawn(q, { owner: Number(b.owner) || p.id }) });
   routes['/api/dev/coins'] = async (q, p) => { p.coins += 1000; p.xp += 200; p.level = G.levelInfo(p.xp).level; return { state: await G.fullState(q, p) }; };
