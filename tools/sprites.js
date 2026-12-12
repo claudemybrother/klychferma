@@ -631,6 +631,32 @@ S.gnome = svg(64, 76, shadow(32, 72, 15, 4, 0.3) +
   toon(P('M19 26Q24 4 44 2Q40 12 45 26Q32 22 19 26Z'), PAL.red, { sw: 4 }) +
   `<g transform="translate(46 40) rotate(30) scale(.3)">${toon(P('M37 4C27 8 23 17 25 27C27 37 35 43 42 43H54C61 43 69 37 71 27C73 17 69 8 59 4L57 21H39Z') + P('M42 40H54V100H42Z'), PAL.steel)}</g>`);
 
+// ======================= ИКОНКА ПРИЛОЖЕНИЯ (512×512) =======================
+// Золотой ключ вырастает из грядки: на зелёном фоне с лучами, листья у основания, искры.
+S.app_icon = svg(512, 512,
+  `<defs><radialGradient id="ibg" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="#c8f27e"/><stop offset=".55" stop-color="#7cc84a"/><stop offset="1" stop-color="#3f8f2e"/></radialGradient>
+   <clipPath id="iclip"><rect x="16" y="16" width="480" height="480" rx="110"/></clipPath></defs>` +
+  `<rect x="16" y="16" width="480" height="480" rx="110" fill="url(#ibg)"/>` +
+  `<g clip-path="url(#iclip)">` +
+  // лучи за ключом
+  `<g transform="translate(256 200)" opacity=".35">` + Array.from({ length: 12 }, (_, i) => { const a = i * 30 * Math.PI / 180, b = (i * 30 + 12) * Math.PI / 180; return `<path d="M0 0L${Math.cos(a) * 420} ${Math.sin(a) * 420}L${Math.cos(b) * 420} ${Math.sin(b) * 420}Z" fill="#fff8c4"/>`; }).join('') + `</g>` +
+  // грядка
+  `<ellipse cx="256" cy="452" rx="230" ry="90" fill="#2f6e22" opacity=".35"/>` +
+  toon(P('M40 420Q40 350 256 350Q472 350 472 420V520H40Z'), { base: '#a96f3b', shade: '#6e4420' }, { sw: 12, dx: 0, dy: -10 }) +
+  line('M80 398Q256 376 432 398', '#c99158', 9) + line('M80 410Q256 388 432 410', '#7a4a22', 9) +
+  line('M60 446Q256 424 452 446', '#c99158', 9) + line('M60 458Q256 436 452 458', '#7a4a22', 9) +
+  `</g>` +
+  // ключ (головка-кольцо сверху, бородка внизу уходит в землю)
+  `<g transform="translate(256 0)">` +
+  toon(P(circ(0, 150, 92) + circ(0, 150, 40)) + P('M-28 230H28V380H-28Z') + P('M28 290H82V318H62V338H90V380H28Z'), PAL.gold, { sw: 16, dx: -9, dy: -9 }) +
+  hl('M-74 128C-64 86 -30 62 6 58C-26 76 -48 104 -56 146Z', 0.8) + line('M-6 250V364', '#fff4b0', 8) +
+  `</g>` +
+  // листья у основания
+  toon(P('M256 392C210 396 160 380 142 340C190 334 236 352 256 392Z') + P('M256 392C276 352 324 330 372 336C360 378 306 398 256 392Z'), PAL.leaf, { sw: 11 }) +
+  line('M250 388C222 372 192 360 160 346M262 388C292 372 322 356 354 344', '#3f9a35', 5) +
+  sparkle(400, 110, 34, '#fff8c4') + sparkle(400, 110, 16, '#ffffff') + sparkle(112, 196, 22, '#fff8c4') + sparkle(388, 250, 14, '#ffffff') +
+  `<rect x="16" y="16" width="480" height="480" rx="110" fill="none" stroke="${OL}" stroke-width="14"/>`);
+
 // ======================= ЛОГОТИП =======================
 // Логотип вставляется в страницу целиком (inline), поэтому шрифт Nunito из /fonts к нему применяется.
 S.logo = svg(640, 290,
