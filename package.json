@@ -1,0 +1,25 @@
+{
+  "name": "klyuchevoy-ogorod",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ключевой огород — ферма ключей для Калтента",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node tools/dev.js",
+    "sprites": "node tools/sprites.js",
+    "purchases": "node tools/purchases.js",
+    "smoke": "node tools/smoke.js",
+    "backup": "node tools/backup.js",
+    "shots": "node tools/shots.js"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.2.17",
+    "pg": "^8.11.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.1"
+  }
+}

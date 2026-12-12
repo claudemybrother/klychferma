@@ -1,0 +1,77 @@
+// Таблица API-роутов. Каждый обработчик: (q, p, body) → объект ответа.
+// Деньги, опыт, цены и время клиент не присылает никогда — только «что сделать и где».
+const G = require('./game');
+const pay = require('./payments');
+const Mech = require('./mechanics');
+const Lying = require('./lyingkey');
+const withState = f => async (q, p, b) => ({ ...(await f(q, p, b)), state: await G.fullState(q, p) });
+
+const routes = {
+  '/api/state':        (q, p) => { Lying.markPresence(p.id, p.id); return G.fullState(q, p); },
+  '/api/plant':        async (q, p, b) => ({ ...(await G.plant(q, p, b.plot, b.seed)), state: await G.fullState(q, p) }),
+  '/api/water':        async (q, p, b) => ({ ...(await G.water(q, p, b.plot)), state: await G.fullState(q, p) }),
+  '/api/harvest':      async (q, p, b) => ({ ...(await G.harvest(q, p, b.plot)), state: await G.fullState(q, p) }),
+  '/api/sell':         async (q, p, b) => ({ ...(await G.sell(q, p, b.item, b.qty)), state: await G.fullState(q, p) }),
+  '/api/buy-seed':     async (q, p, b) => ({ ...(await G.buySeed(q, p, b.seed, b.qty)), state: await G.fullState(q, p) }),
+  '/api/buy-item':     async (q, p, b) => ({ ...(await G.buyItem(q, p, b.item, b.qty)), state: await G.fullState(q, p) }),
+  '/api/fertilize':    async (q, p, b) => ({ ...(await G.fertilize(q, p, b.plot)), state: await G.fullState(q, p) }),
+  '/api/plot/place':   async (q, p, b) => ({ ...(await G.placePlot(q, p, b.x, b.y)), state: await G.fullState(q, p) }),
+  '/api/plot/move':    async (q, p, b) => ({ ...(await G.placePlot(q, p, b.x, b.y, b.idx)), state: await G.fullState(q, p) }),
+  '/api/parcel/buy':   async (q, p, b) => ({ ...(await G.buyParcel(q, p, b.id)), state: await G.fullState(q, p) }),
+  '/api/zone/unlock':  async (q, p, b) => ({ ...(await G.unlockZone(q, p, b.id)), state: await G.fullState(q, p) }),
+  '/api/decor/buy':    async (q, p, b) => ({ ...(await G.buyDecor(q, p, b.item, b.qty)), state: await G.fullState(q, p) }),
+  '/api/decor/place':  async (q, p, b) => ({ ...(await G.placeDecor(q, p, b.item, b.x, b.y, b.rot)), state: await G.fullState(q, p) }),
+  '/api/decor/move':   async (q, p, b) => ({ ...(await G.moveDecor(q, p, b.id, b.x, b.y, b.rot)), state: await G.fullState(q, p) }),
+  '/api/costume':      async (q, p, b) => ({ ...(await G.setCostume(q, p, b.id)), state: await G.fullState(q, p) }),
+  '/api/decor/store':  async (q, p, b) => ({ ...(await G.storeDecor(q, p, b.id)), state: await G.fullState(q, p) }),
+  '/api/pickup':       async (q, p, b) => ({ ...(await G.pickup(q, p, b.id)), state: await G.fullState(q, p) }),
+  '/api/tutorial':     (q, p, b) => G.setTutorial(q, p, b.step),
+  '/api/journal':      async (q, p) => ({ events: await G.journal(q, p) }),
+  '/api/top':          async (q, p, b) => ({ top: await G.top(q, b.by === 'collection' ? 'collection' : 'level') }),
+  '/api/neighbors':    (q, p, b, ctx) => G.neighbors(q, p, ctx.friendKids),
+  '/api/farm':         async (q, p, b) => { const f = await G.farmOf(q, p, b.id); Lying.markPresence(p.id, f.owner.id); return f; },
+  // «Лежал ключ»
+  '/api/lying/active': async (q, p, b, ctx) => ({ events: await Lying.active(q, p, ctx.friendKids) }),
+  '/api/lying/claim':  async (q, p, b) => ({ ...(await Lying.claim(q, p, b.id)), me: await G.meView(q, p) }),
+  '/api/visit/water':  async (q, p, b) => ({ ...(await G.visitWater(q, p, b.id, b.plot)), me: await G.meView(q, p) }),
+  '/api/visit/steal':  async (q, p, b) => ({ ...(await G.visitSteal(q, p, b.id, b.plot)), me: await G.meView(q, p) }),
+  '/api/visit/toss':   (q, p, b) => G.visitToss(q, p, b.id),
+  '/api/visit/raise':  async (q, p, b) => ({ ...(await G.visitRaise(q, p, b.id)), me: await G.meView(q, p) }),
+  // этап 4
+  '/api/workshop/smelt':     withState((q, p) => Mech.smelt(q, p)),
+  '/api/workshop/disassemble': withState((q, p, b) => Mech.disassemble(q, p, b.item)),
+  '/api/workshop/sharpen':   withState((q, p, b) => Mech.sharpen(q, p, b.key)),
+  '/api/gnome/hire':         withState((q, p) => Mech.hireGnome(q, p)),
+  '/api/dig':                withState((q, p) => Mech.dig(q, p)),
+  '/api/chest/open':         withState((q, p, b) => Mech.openChest(q, p, b.id)),
+  '/api/quests':             async (q, p) => ({ quests: await Mech.questList(q, p) }),
+  '/api/quests/claim':       withState((q, p, b) => Mech.claimQuest(q, p, b.slot)),
+  '/api/trades':             async (q, p) => ({ trades: await Mech.tradesOf(q, p) }),
+  '/api/trade/offer':        withState((q, p, b) => Mech.tradeOffer(q, p, b.to, b.give, b.want)),
+  '/api/trade/respond':      withState((q, p, b) => Mech.tradeRespond(q, p, b.id, !!b.accept)),
+  '/api/trade/cancel':       withState((q, p, b) => Mech.tradeCancel(q, p, b.id)),
+  '/api/gift':               withState((q, p, b) => Mech.gift(q, p, b.to, b.seed)),
+  '/api/donate/prepare': (q, p, b) => pay.prepare(q, p, b.item),
+  '/api/donate/confirm': async (q, p, b) => {
+    const r = await pay.confirm(q, p, b.item, b.signature);
+    return r.__status ? r : { ...r, state: await G.fullState(q, p) };
+  },
+};
+
+// Только для разработки (DEV_AUTH=1): «перемотать время» на своей ферме.
+if (process.env.DEV_AUTH === '1') {
+  routes['/api/dev/ripen'] = async (q, p, b) => { await G.ripenAll(q, p, b.rust ? 9 * 3600e3 : 1); return { state: await G.fullState(q, p) }; };
+  routes['/api/dev/give'] = async (q, p, b) => { await G.invAdd(q, p.id, String(b.item), Math.min(100, Math.floor(Number(b.qty) || 1))); return { state: await G.fullState(q, p) }; };
+  // «перемотать» время игрока назад на ms: грядки, гном, металлоискатель, сундуки
+  routes['/api/dev/time'] = async (q, p, b) => {
+    const ms = Math.max(0, Number(b.ms) || 0);
+    await q('UPDATE plots SET planted_at = planted_at - $2 WHERE player_id=$1 AND seed IS NOT NULL', [p.id, ms]);
+    p.gnome_last -= ms; p.dig_at -= ms; p.chest_at -= ms;
+    return { state: await G.fullState(q, p) };
+  };
+  routes['/api/dev/quest'] = async (q, p) => { await Mech.questList(q, p); await q('UPDATE quests SET progress=99 WHERE player_id=$1 AND day=$2 AND slot=0', [p.id, G.dayNum()]); return { ok: true }; };
+  routes['/api/dev/lying'] = async (q, p, b) => ({ event: await Lying.spawn(q, { owner: Number(b.owner) || p.id }) });
+  routes['/api/dev/coins'] = async (q, p) => { p.coins += 1000; p.xp += 200; p.level = G.levelInfo(p.xp).level; return { state: await G.fullState(q, p) }; };
+}
+
+module.exports = routes;

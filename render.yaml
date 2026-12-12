@@ -1,0 +1,27 @@
+# Render Blueprint: бесплатный веб-сервис + бесплатный Postgres.
+# Render → New → Blueprint → выбрать репозиторий → заполнить OVK_TOKEN и OVK_APP_ID → Apply.
+services:
+  - type: web
+    name: klyuchevoy-ogorod
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/config
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: klyuchevoy-ogorod-db
+          property: connectionString
+      - key: OVK_TOKEN          # токен аккаунта-владельца приложения в Калтенте (см. README)
+        sync: false
+      - key: OVK_APP_ID         # id приложения в Калтенте
+        sync: false
+      - key: ADMIN_KEY          # пароль для /api/admin/purchases и /api/lying/week (Render сгенерирует сам)
+        generateValue: true
+databases:
+  - name: klyuchevoy-ogorod-db
+    plan: free
+    databaseName: klych

@@ -1,0 +1,7 @@
+node_modules/
+data/
+*.log
+backups/
+shots/
+tools/tmp/
+reference/

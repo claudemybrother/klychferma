@@ -1,0 +1,286 @@
+// Прогон основного сценария через API: npm run smoke (сервер должен быть запущен через npm run dev).
+const BASE = process.env.BASE || 'http://localhost:3000';
+let failures = 0;
+const ok = (cond, msg) => { console.log((cond ? '  ✔ ' : '  ✘ ') + msg); if (!cond) failures++; };
+const section = t => console.log('\n' + t);
+
+async function api(token, path, body = {}) {
+  const r = await fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+  const j = await r.json(); j._status = r.status; return j;
+}
+async function login(name) { const j = await api('', '/api/login', { dev: name }); if (!j.token) throw new Error(JSON.stringify(j)); return j.token; }
+const RANK = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+
+(async () => {
+  const tag = Date.now().toString(36).slice(-4);
+  const A = await login('Вася ' + tag), Bt = await login('Петя ' + tag);
+  section('Старт и магазин семян');
+  let s = await api(A, '/api/state', { tz: 180 });
+  ok(s.me.coins === 90 && s.login && s.plots.length === 6 && s.inventory['seed:plain'] === 3, 'старт: 60 монет + 30 за первый вход, 6 грядок, 3 обычных семени');
+  let r = await api(A, '/api/buy-seed', { seed: 'plain', qty: 3, coins: 999999, price: 0 });
+  ok(r.ok && r.state.me.coins === 60, 'купил 3 семени за 30 монет (цену взял сервер): ' + r.state.me.coins);
+  r = await api(A, '/api/buy-seed', { seed: 'mystery', qty: 1 });
+  ok(!r.ok && /уровне/.test(r.error), 'загадочное семя закрыто по уровню: ' + r.error);
+
+  section('Посадка, скрытый исход, полив, удобрение');
+  r = await api(A, '/api/plant', { plot: 0, seed: 'plain' });
+  ok(r.ok && r.quick && r.plot.ripeAt - r.plot.plantedAt === 20000, 'первая посадка (обучение) — 20 сек');
+  ok(!('key' in r.plot) && !('out_key' in r.plot) && !('roll_r' in r.plot), 'исход посадки клиенту не отдаётся');
+  r = await api(A, '/api/plant', { plot: 1, seed: 'plain' });
+  ok(r.ok && r.plot.ripeAt - r.plot.plantedAt === 180000 && r.plot.aura === null, 'вторая посадка — 3 минуты, ауры пока нет');
+  r = await api(A, '/api/water', { plot: 1 });
+  const cut = 180000 - (r.plot.ripeAt - r.plot.plantedAt);
+  ok(r.ok && cut > 35000 && cut <= 36000, 'полив сократил остаток на ~20%: −' + Math.round(cut) + ' мс');
+  r = await api(A, '/api/fertilize', { plot: 1 });
+  ok(!r.ok && /удобрени/i.test(r.error), 'без удобрения не удобрить: ' + r.error);
+  await api(A, '/api/dev/coins');
+  r = await api(A, '/api/buy-item', { item: 'fert', qty: 1 });
+  ok(r.ok && r.state.inventory.fert === 1, 'купил удобрение');
+  r = await api(A, '/api/fertilize', { plot: 1 });
+  ok(r.ok && r.plot.fert, 'грядка удобрена');
+  r = await api(A, '/api/fertilize', { plot: 1 });
+  ok(!r.ok, 'второй раз ту же грядку не удобрить: ' + r.error);
+
+  section('Сбор: случайный ключ');
+  await api(A, '/api/dev/ripen');
+  s = await api(A, '/api/state');
+  ok(s.plots[0].state === 'ripe' && s.plots[0].aura && !('key' in s.plots[0]), 'созревшая грядка: видна только аура редкости (' + s.plots[0].aura + ')');
+  r = await api(A, '/api/harvest', { plot: 'all' });
+  ok(r.ok && r.harvested.length === 2 && r.harvested.every(h => h.key && h.qty === 2), 'собрал 2 грядки: ' + r.harvested.map(h => h.key + '(' + h.rarity + ')').join(', '));
+  ok(r.harvested[0].rarity === s.plots[0].aura, 'редкость ключа совпала с аурой');
+  const k0 = r.harvested[0];
+  ok(r.state.collection[k0.key] && r.state.inventory['key:' + k0.key] >= 2, 'ключ в коллекции и на складе');
+  r = await api(A, '/api/sell', { item: 'key:' + k0.key, qty: 1, price: 1e6 });
+  ok(r.ok && r.coins < 1000, 'продажа по цене сервера: ' + r.coins);
+
+  section('Гарантия редкого (pity)');
+  for (let i = 0; i < 5; i++) await api(A, '/api/dev/coins');
+  let pityHit = null, n = 0, lastRank = 0;
+  s = await api(A, '/api/state');
+  const start = s.me.pity;
+  for (let round = 0; round < 8 && !pityHit; round++) {
+    await api(A, '/api/buy-seed', { seed: 'rusty', qty: 6 });
+    for (let i = 0; i < 6; i++) await api(A, '/api/plant', { plot: i, seed: 'rusty' });
+    await api(A, '/api/dev/ripen');
+    for (let i = 0; i < 6 && !pityHit; i++) {
+      r = await api(A, '/api/harvest', { plot: i }); n++;
+      const h = r.harvested[0]; lastRank = RANK.indexOf(h.rarity);
+      if (h.pityHit) pityHit = { n, h, pity: r.state.me.pity };
+    }
+  }
+  ok(pityHit && start + pityHit.n === 30 && RANK.indexOf(pityHit.h.rarity) >= 2 && pityHit.pity === 0,
+    `на ${pityHit ? start + pityHit.n : '?'}-м сборе без редкого — гарантированный ${pityHit && pityHit.h.key} (${pityHit && pityHit.h.rarity}), счётчик сброшен`);
+  await api(A, '/api/harvest', { plot: 'all' }).catch(() => {});
+
+  section('Ночное семя');
+  r = await api(A, '/api/buy-seed', { seed: 'night', qty: 1 });
+  ok(r.ok, 'ночное семя куплено (уровень ' + r.state?.me.level + ')');
+  const hourNow = new Date().getUTCHours();
+  const dayTz = ((12 - hourNow + 24) % 24) * 60;           // часовой пояс, где сейчас полдень
+  await api(A, '/api/state', { tz: dayTz > 720 ? dayTz - 1440 : dayTz });
+  r = await api(A, '/api/plant', { plot: 0, seed: 'night' });
+  ok(r.ok && r.plot.sleeping && r.plot.ripeAt - Date.now() > 8 * 3600e3, 'днём ночное семя спит, созреет не раньше ночи');
+  await api(A, '/api/state', { tz: 180 });
+
+  section('Соседи: полив, кража (исход фиксируется), подброс');
+  s = await api(Bt, '/api/state');
+  const pid = s.me.id;
+  await api(Bt, '/api/plant', { plot: 0, seed: 'plain' });
+  await api(Bt, '/api/plant', { plot: 1, seed: 'plain' });
+  const nb = await api(A, '/api/neighbors');
+  ok(nb.ok && nb.all.some(x => x.id === pid), 'Петя есть в списке соседей');
+  r = await api(A, '/api/visit/water', { id: pid, plot: 1 });
+  ok(r.ok && r.xp === 2, 'полил грядку соседа, +2 опыта');
+  r = await api(A, '/api/visit/water', { id: pid, plot: 1 });
+  ok(!r.ok, 'повторно ту же грядку соседу не полить: ' + r.error);
+  r = await api(A, '/api/visit/steal', { id: pid, plot: 1 });
+  ok(!r.ok, 'незрелое не украсть: ' + r.error);
+  await api(Bt, '/api/dev/ripen');
+  r = await api(A, '/api/visit/steal', { id: pid, plot: 1 });
+  ok(r.ok && r.key, 'украл: ' + r.key);
+  const stolen = r.key;
+  r = await api(A, '/api/visit/steal', { id: pid, plot: 0 });
+  ok(!r.ok, 'вторая кража у того же соседа за сутки запрещена');
+  r = await api(Bt, '/api/harvest', { plot: 1 });
+  ok(r.ok && r.harvested[0].key === stolen && r.harvested[0].qty === 1, 'хозяин собрал тот же ключ, что украли, и оставшуюся половину');
+  r = await api(A, '/api/visit/toss', { id: pid });
+  ok(r.ok && r.lying.length === 1, 'подбросил ржавый ключ');
+  s = await api(Bt, '/api/state');
+  ok(s.me.unread === 3, 'у Пети 3 непрочитанных события: ' + s.me.unread);
+
+  section('Ключевая ставка');
+  await api(Bt, '/api/dev/give', { item: 'key:rate', qty: 2 });
+  r = await api(A, '/api/farm', { id: pid });
+  ok(r.ok && r.owner.rate && r.owner.rate.raise === 0, 'у Пети видна ключевая ставка');
+  r = await api(A, '/api/visit/raise', { id: pid });
+  ok(r.ok && r.raise === 0.1, 'Вася повысил ставку Пети до +10%');
+  r = await api(A, '/api/visit/raise', { id: pid });
+  ok(!r.ok, 'второй раз за сутки — нельзя: ' + r.error);
+  r = await api(Bt, '/api/sell', { item: 'key:rate', qty: 1 });
+  ok(r.ok && r.coins === 220, 'Петя продал ставку за 220 вместо 200');
+  r = await api(Bt, '/api/sell', { item: 'key:rate', qty: 1 });
+  ok(r.ok && r.coins === 200, 'после продажи ставка обнулилась: ' + r.coins);
+  r = await api(Bt, '/api/sell', { item: 'key:thatone', qty: 1 });
+  ok(!r.ok, '«Тот самый ключ» из воздуха не продать');
+
+  section('Карта: участки, зоны, декор (сервер проверяет всё)');
+  const C2 = await login('Строитель ' + tag);
+  s = await api(C2, '/api/state');
+  ok(s.plots.every(p => Number.isInteger(p.x) && Number.isInteger(p.y)), 'у грядок есть координаты тайлов');
+  r = await api(C2, '/api/plot/place', { x: 15, y: 3 });
+  ok(!r.ok && /не куплен/.test(r.error), 'грядку на чужом участке не вскопать: ' + r.error);
+  r = await api(C2, '/api/plot/place', { x: 3, y: 9 });
+  ok(!r.ok && /участке/.test(r.error), 'грядку на траве не вскопать: ' + r.error);
+  r = await api(C2, '/api/plot/place', { x: s.plots[0].x, y: s.plots[0].y });
+  ok(!r.ok, 'на занятый тайл не вскопать: ' + r.error);
+  r = await api(C2, '/api/plot/place', { x: 8, y: 3 });
+  ok(!r.ok && /Лимит/.test(r.error), 'на 1 уровне больше 6 грядок не вскопать: ' + r.error);
+  await api(C2, '/api/dev/coins');
+  r = await api(C2, '/api/plot/place', { x: 8, y: 3 });
+  ok(r.ok && r.state.me.plots === 7, 'после роста уровня вскопал 7-ю грядку (лимит ' + r.state.me.plotLimit + ')');
+  r = await api(C2, '/api/parcel/buy', { id: 2 });
+  ok(r.ok && r.state.me.parcels.includes(2), 'купил участок №2 за ' + r.cost);
+  r = await api(C2, '/api/decor/buy', { item: 'gold_statue' });
+  ok(!r.ok, 'эксклюзивный декор за монеты не купить');
+  r = await api(C2, '/api/decor/buy', { item: 'bench', qty: 1 });
+  ok(r.ok && r.state.inventory['decor:bench'] === 1, 'купил скамейку');
+  r = await api(C2, '/api/decor/place', { item: 'bench', x: 8, y: 3, rot: 0 });
+  ok(!r.ok, 'декор на участок огорода не поставить: ' + r.error);
+  r = await api(C2, '/api/decor/place', { item: 'bench', x: 30, y: 25, rot: 0 });
+  ok(!r.ok && /закрыта/.test(r.error), 'декор в закрытую зону не поставить: ' + r.error);
+  r = await api(C2, '/api/decor/place', { item: 'bench', x: 2, y: 8, rot: 0 });
+  ok(r.ok && r.state.decor.length === 1, 'скамейка поставлена');
+  r = await api(C2, '/api/plant', { plot: 999, seed: 'plain' });
+  ok(!r.ok, 'несуществующая грядка: ' + r.error);
+  s = await api(C2, '/api/state');
+  ok(s.me.level >= 4 && s.me.zones.includes('workshop'), 'на 4 уровне мастерская открылась сама');
+  r = await api(C2, '/api/zone/unlock', { id: 'forest' });
+  ok(!r.ok && /уровне/.test(r.error), 'лес на низком уровне за монеты не открыть: ' + r.error);
+
+  section('Этап 4: задания, вход, мастерская, гном, раскопки, сундуки, обмен');
+  const D = await login('Мастер ' + tag);
+  s = await api(D, '/api/state');
+  ok(s.login && s.login.streak === 1 && s.login.granted.coins === 30, 'награда за вход: день 1, +30 монет');
+  s = await api(D, '/api/state');
+  ok(!s.login, 'второй раз за день награды нет');
+  ok(s.extra.quests.length === 3, 'три задания на сегодня: ' + s.extra.quests.map(x => x.id).join(', '));
+  for (let i = 0; i < 6; i++) await api(D, '/api/dev/coins');
+  s = await api(D, '/api/state');
+  ok(s.me.zones.includes('workshop') && s.me.zones.includes('dump'), 'мастерская и свалка открыты (уровень ' + s.me.level + ')');
+  await api(D, '/api/dev/give', { item: 'key:domofon:rusty', qty: 3 });
+  r = await api(D, '/api/workshop/smelt');
+  ok(r.ok && r.seed && !r.state.inventory['key:domofon:rusty'], 'переплавка 3 ржавых → семя ' + r.seed);
+  r = await api(D, '/api/workshop/smelt');
+  ok(!r.ok, 'без ржавых не переплавить');
+  await api(D, '/api/dev/give', { item: 'key:wrench', qty: 2 });
+  r = await api(D, '/api/workshop/disassemble', { item: 'key:wrench' });
+  ok(r.ok && r.seeds && r.seeds.plain === 2, 'разборка гаечного ключа → 2 обычных семени');
+  r = await api(D, '/api/workshop/sharpen', { key: 'wrench' });
+  ok(r.ok && r.state.inventory['key:wrench:sharp'] === 1, 'заточка за ' + r.cost + ' монет');
+  r = await api(D, '/api/sell', { item: 'key:wrench:sharp', qty: 1 });
+  ok(r.ok && r.coins === Math.round(65 * 1.25), 'заточенный продаётся дороже: ' + r.coins);
+  r = await api(D, '/api/workshop/sharpen', { key: 'wrench' });
+  ok(!r.ok, 'нечего точить — ключей не осталось');
+  // гном
+  await api(D, '/api/buy-seed', { seed: 'plain', qty: 4 });
+  for (let i = 0; i < 4; i++) await api(D, '/api/plant', { plot: i, seed: 'plain' });
+  r = await api(D, '/api/gnome/hire');
+  ok(r.ok && r.state.extra.gnomeUntil > Date.now(), 'гном нанят за монеты');
+  r = await api(D, '/api/dev/time', { ms: 3600e3 });
+  ok(r.state.gnome && r.state.gnome.harvested.length === 4, 'гном сам собрал 4 созревшие грядки «пока игрока не было»: ' + (r.state.gnome && r.state.gnome.harvested.map(h => h.key).join(', ')));
+  // металлоискатель
+  r = await api(D, '/api/dig');
+  ok(r.ok && (r.coins || r.seeds || r.fert || r.key), 'раскопка: ' + JSON.stringify({ coins: r.coins, seeds: r.seeds, fert: r.fert, key: r.key }));
+  r = await api(D, '/api/dig');
+  ok(!r.ok && /перезаряж/.test(r.error), 'второй раз сразу — перезарядка');
+  // сундуки
+  r = await api(D, '/api/dev/time', { ms: 4 * 3600e3 });
+  const ch = r.state.extra.chests[0];
+  ok(ch && ch.lock, 'появился сундук с замком под ключ: ' + (ch && ch.lock));
+  for (const v of ['', ':rusty', ':sharp']) await api(D, '/api/dev/give', { item: 'key:' + ch.lock + v, qty: -99 });
+  r = await api(D, '/api/chest/open', { id: ch.id });
+  ok(!r.ok && /Нужен ключ/.test(r.error), 'без нужного ключа не открыть: ' + r.error);
+  await api(D, '/api/dev/give', { item: 'key:' + ch.lock, qty: 1 });
+  r = await api(D, '/api/chest/open', { id: ch.id });
+  ok(r.ok && r.coins > 0 && !r.state.inventory['key:' + ch.lock], 'открыл ключом (ключ израсходован): +' + r.coins + ' монет');
+  // задания
+  await api(D, '/api/dev/quest');
+  const qs = (await api(D, '/api/quests')).quests;
+  const done = qs.filter(x => x.progress >= x.n);
+  ok(done.length >= 1, 'выполнено заданий: ' + done.map(x => x.text).join('; '));
+  if (done[0]) { r = await api(D, '/api/quests/claim', { slot: done[0].slot }); ok(r.ok, 'награда за задание: ' + JSON.stringify(r.granted)); r = await api(D, '/api/quests/claim', { slot: done[0].slot }); ok(!r.ok, 'второй раз награду не взять'); }
+  // обмен и подарок
+  const did = (await api(D, '/api/state')).me.id;
+  await api(A, '/api/dev/give', { item: 'key:garage', qty: 1 });
+  await api(D, '/api/dev/give', { item: 'key:barn', qty: 1 });
+  const g0 = (await api(A, '/api/state')).inventory['key:garage'] || 0, b0 = (await api(A, '/api/state')).inventory['key:barn'] || 0;
+  r = await api(A, '/api/trade/offer', { to: did, give: 'key:garage', want: 'barn' });
+  ok(r.ok && (r.state.inventory['key:garage'] || 0) === g0 - 1, 'Вася предложил гаражный за сарайный (свой ключ заморожен) ' + (r.error || ''));
+  const tr = (await api(D, '/api/trades')).trades.find(t => t.incoming);
+  r = await api(D, '/api/trade/respond', { id: tr.id, accept: true });
+  ok(r.ok && r.accepted, 'Мастер принял обмен');
+  s = await api(A, '/api/state');
+  ok((s.inventory['key:barn'] || 0) === b0 + 1, 'Вася получил сарайный ключ');
+  await api(A, '/api/buy-seed', { seed: 'plain', qty: 2 });
+  r = await api(A, '/api/gift', { to: did, seed: 'plain' });
+  ok(r.ok, 'подарил семя');
+  r = await api(A, '/api/gift', { to: did, seed: 'plain' });
+  ok(!r.ok, 'второй подарок за сутки — нельзя');
+
+  section('Этап 5: «Лежал ключ»');
+  const pidB = (await api(Bt, '/api/state')).me.id;
+  r = await api(A, '/api/dev/lying', { owner: pidB });
+  const ev = r.event;
+  ok(ev && ev.owner === pidB, 'на ферме Пети лежал ключ: тайл ' + (ev && ev.x) + ',' + (ev && ev.y));
+  let act = await api(Bt, '/api/lying/active');
+  ok(act.events.some(e => e.id === ev.id && e.mine), 'Петя видит ключ у себя');
+  act = await api(A, '/api/lying/active');
+  ok(act.events.some(e => e.id === ev.id && !e.mine), 'Вася (сосед) видит уведомление');
+  await api(A, '/api/state');
+  r = await api(A, '/api/lying/claim', { id: ev.id });
+  ok(!r.ok && /дойди/.test(r.error), 'не придя на ферму — не забрать: ' + r.error);
+  await api(A, '/api/farm', { id: pidB });
+  r = await api(A, '/api/lying/claim', { id: ev.id });
+  ok(!r.ok && /не добежал/.test(r.error), 'мгновенно после входа — не забрать (защита от скриптов): ' + r.error);
+  await api(Bt, '/api/state');
+  await new Promise(res => setTimeout(res, 4300));
+  const [ra, rb] = await Promise.all([api(A, '/api/lying/claim', { id: ev.id }), api(Bt, '/api/lying/claim', { id: ev.id })]);
+  ok([ra, rb].filter(x => x.ok).length === 1, 'двое одновременно — забрал ровно один: ' + (ra.ok ? 'Вася' : 'Петя') + ' → ' + (ra.key || rb.key));
+  ok(/быстрее/.test((ra.ok ? rb : ra).error || ''), 'второму: ' + (ra.ok ? rb : ra).error);
+  const wk = await fetch(BASE + '/api/lying/week?key=' + (process.env.ADMIN_KEY || 'test')).then(x => x.text());
+  ok(/итоги недели/.test(wk), 'статистика за неделю для Telegram:'); console.log(wk.split(String.fromCharCode(10)).map(x => '      ' + x).join(String.fromCharCode(10)));
+
+  section('Донат (DEV_PAYMENTS=1)');
+  r = await api(A, '/api/donate/prepare', { item: 'plot' });
+  ok(r.ok && r.price === 5, 'подготовка покупки грядки: цена 5 с сервера');
+  const sig = 'dev,' + Math.random().toString(36).slice(2);
+  r = await api(A, '/api/donate/confirm', { item: 'plot', signature: sig, price: 0 });
+  ok(r.ok && r.state.me.plotLimit === r.state.me.plotsPaid + Math.max(6 + 2 * (r.state.me.level - 1) > 24 ? 24 : 6 + 2 * (r.state.me.level - 1), 6), 'тестовая покупка грядки: лимит вырос до ' + r.state.me.plotLimit);
+  r = await api(A, '/api/donate/confirm', { item: 'plot', signature: sig });
+  ok(!r.ok && r._status === 409, 'повтор того же платежа отклонён');
+  r = await api(A, '/api/donate/confirm', { item: 'rareset', signature: 'dev,' + Math.random() });
+  ok(r.ok && r.granted.seeds.length === 3, 'набор хороших семян: ' + r.granted.seeds.join(', '));
+  const dsig = () => 'dev,' + Math.random().toString(36).slice(2);
+  r = await api(A, '/api/costume', { id: 'royal' });
+  ok(!r.ok, 'чужой костюм не надеть: ' + r.error);
+  r = await api(A, '/api/donate/confirm', { item: 'costume_royal', signature: dsig() });
+  ok(r.ok && r.state.me.costume === 'royal', 'костюм «Королевский ключник» куплен и надет');
+  r = await api(A, '/api/donate/prepare', { item: 'costume_royal' });
+  ok(!r.ok, 'второй раз тот же костюм не купить');
+  r = await api(A, '/api/costume', { id: 'default' });
+  ok(r.ok && r.state.me.costume === 'default', 'обычный костюм вернулся');
+  r = await api(A, '/api/donate/confirm', { item: 'gnome24', signature: dsig() });
+  ok(r.ok && r.state.extra.gnomeUntil > Date.now() + 23 * 3600e3, 'гном на сутки');
+  r = await api(A, '/api/donate/confirm', { item: 'decor_fountain', signature: dsig() });
+  ok(r.ok && r.state.inventory['decor:fountain'] === 1, 'эксклюзивный фонтан на складе');
+  r = await api(A, '/api/donate/confirm', { item: 'fertpack', signature: dsig() });
+  ok(r.ok && r.granted.fert === 5, 'пачка удобрений +5');
+  ok(!require ? true : !(await fetch(BASE + '/api/config').then(x => x.json())).donate.some(d => /legend|steal|protect/i.test(JSON.stringify(d))), 'в донате нет легендарных ключей и защиты от краж');
+  r = await api(A, '/api/donate/confirm', { item: 'coins', signature: '1765400000,' + 'ab'.repeat(64) });
+  ok(!r.ok, 'поддельная подпись не проходит');
+  r = await api('bad', '/api/state');
+  ok(r._status === 401, 'без токена — 401');
+
+  console.log(failures ? `\nОШИБОК: ${failures}` : '\nВсё прошло.');
+  process.exit(failures ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
