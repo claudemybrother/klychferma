@@ -81,6 +81,15 @@ const KEYS = [
     desc: 'Тот самый. Продашь — получишь случайный бонус.', effect: 'bonus' },
   { id: 'heart', name: 'Ключ от сердца', rarity: 'legendary', sell: 500, xp: 120, seeds: ['night', 'mystery'],
     desc: 'Подходит только к одному замку. Подбирать не советуем.' },
+  // ---------- водяные: только с рыбалки на Пруду-роднике (из семян не растут) ----------
+  { id: 'boathouse', name: 'Ключ от лодочной станции', rarity: 'common', sell: 14, xp: 3, seeds: [], fromSeeds: false, tags: ['water'], source: 'fishing',
+    desc: 'Станцию закрыли в 1998-м. Лодки до сих пор ждут.' },
+  { id: 'icehole', name: 'Ключ, который утопили в проруби', rarity: 'uncommon', sell: 45, xp: 9, seeds: [], fromSeeds: false, tags: ['water'], source: 'fishing',
+    desc: 'Дядя Миша полез за ним в январе. Ключ нашёлся, дядя Миша — к весне.' },
+  { id: 'mermaid', name: 'Ключ русалки', rarity: 'rare', sell: 150, xp: 22, seeds: [], fromSeeds: false, tags: ['water'], source: 'fishing',
+    desc: 'Открывает сундук на дне. Сундук где-то не тут.' },
+  { id: 'bridge', name: 'Связка, уроненная с моста', rarity: 'epic', sell: 250, xp: 45, seeds: [], fromSeeds: false, tags: ['water'], source: 'fishing',
+    desc: '«Сфоткаю красиво над водой», — сказал хозяин. Последние слова связки.' },
   { id: 'thatone', name: 'Тот самый ключ, который лежал', rarity: 'legendary', sell: 800, xp: 200, seeds: [], fromSeeds: false,
     desc: 'Не растёт. Его можно только найти — когда он где-то лежит.' },
 ];

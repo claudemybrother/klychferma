@@ -5,6 +5,7 @@ const pay = require('./payments');
 const Mech = require('./mechanics');
 const Lying = require('./lyingkey');
 const Social = require('./social');
+const Mini = require('./minigames');
 const withState = f => async (q, p, b) => ({ ...(await f(q, p, b)), state: await G.fullState(q, p) });
 
 const routes = {
@@ -26,6 +27,17 @@ const routes = {
   '/api/theme/buy':    withState((q, p, b) => G.buyTheme(q, p, String(b.id || ''))),
   '/api/theme/apply':  withState((q, p, b) => G.applyTheme(q, p, String(b.id || ''))),
   '/api/sign':         withState((q, p, b) => G.setSign(q, p, b.text)),
+  // мини-игры: взлом замка и рыбалка
+  '/api/pick/buy':     withState((q, p, b) => Mini.buyPick(q, p, b.n)),
+  '/api/pick/craft':   withState((q, p) => Mini.craftPick(q, p)),
+  '/api/lock/start':   (q, p, b) => Mini.lockStart(q, p, b.chest),
+  '/api/lock/move':    (q, p, b) => Mini.lockMove(q, p, b.id, b.pin, b.h),
+  '/api/lock/set':     async (q, p, b) => { const r = await Mini.lockSet(q, p, b.id, b.pin); return r.won || r.over || r.broke ? { ...r, state: await G.fullState(q, p) } : r; },
+  '/api/lock/quit':    (q, p, b) => Mini.lockQuit(q, p, b.id),
+  '/api/fish/state':   (q, p) => Mini.fishState(q, p),
+  '/api/fish/cast':    (q, p) => Mini.fishCast(q, p),
+  '/api/fish/hook':    withState((q, p, b) => Mini.fishHook(q, p, b.id)),
+  '/api/junk/sell':    withState((q, p, b) => Mini.sellJunk(q, p, String(b.id || ''))),
   // посты и приглашения
   '/api/brag/use':     (q, p, b) => Social.useOffer(q, p, b.id),
   '/api/invite/info':  (q, p) => Social.inviteInfo(q, p),
@@ -78,6 +90,9 @@ if (process.env.DEV_AUTH === '1') {
     p.gnome_last -= ms; p.dig_at -= ms; p.chest_at -= ms;
     return { state: await G.fullState(q, p) };
   };
+  // только для тестов: подсмотреть штифты и «подогнать» поклёвку
+  routes['/api/dev/lockpins'] = async (q, p) => ({ pins: JSON.parse(((await q(`SELECT pins FROM lockpicks WHERE player_id=$1 AND state='active'`, [p.id])).rows[0] || {}).pins || '[]') });
+  routes['/api/dev/fishbite'] = async (q, p, b) => { const r = (await q('SELECT cast_data FROM fishing WHERE player_id=$1', [p.id])).rows[0]; if (r && r.cast_data) { const c = JSON.parse(r.cast_data); c.bite = Date.now() - (Number(b.ago) || 0); await q('UPDATE fishing SET cast_data=$2 WHERE player_id=$1', [p.id, JSON.stringify(c)]); } return {}; };
   routes['/api/dev/quest'] = async (q, p) => { await Mech.questList(q, p); await q('UPDATE quests SET progress=99 WHERE player_id=$1 AND day=$2 AND slot=0', [p.id, G.dayNum()]); return { ok: true }; };
   routes['/api/dev/lying'] = async (q, p, b) => ({ event: await Lying.spawn(q, { owner: Number(b.owner) || p.id }) });
   routes['/api/dev/coins'] = async (q, p) => { p.coins += 1000; p.xp += 200; p.level = G.levelInfo(p.xp).level; return { state: await G.fullState(q, p) }; };

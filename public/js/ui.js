@@ -52,11 +52,15 @@ function renderShop(t, m) {
     const F = CFG.fertilizer, fl = G.me.level < F.level;
     const fert = `<div class="card${fl ? ' locked' : ''}">${G.inv.fert ? `<span class="cnt">в мешке: ${G.inv.fert}</span>` : ''}${fl ? img('lock', 'lockb') : ''}<div class="ic">${img('fert')}</div><div class="nm">${esc(F.name)}</div>
       <div class="ds">${esc(F.desc)}</div>${fl ? `<div class="meta">Откроется на ${F.level} уровне</div>` : `<div class="row"><button class="btn small" data-item="fert" data-q="1"><span class="coinv">${img('coin')}${F.price}</span></button><button class="btn small gold" data-item="fert" data-q="5">×5</button></div>`}</div>`;
+    const PK = CFG.mini.LOCKPICK.pick, pl = G.me.level < PK.level;
+    const pick = `<div class="card${pl ? ' locked' : ''}">${G.inv.pick ? `<span class="cnt">в мешке: ${G.inv.pick}</span>` : ''}${pl ? img('lock', 'lockb') : ''}<div class="ic">${img('pick')}</div><div class="nm">Отмычка</div>
+      <div class="ds">Взламывает сундук без нужного ключа. Может сломаться.</div>${pl ? `<div class="meta">Откроется на ${PK.level} уровне</div>` : `<div class="row"><button class="btn small" data-pick="1"><span class="coinv">${img('coin')}${PK.price}</span></button><button class="btn small gold" data-pick="3">×3</button></div>`}</div>`;
     const left = G.me.pityMax - G.me.pity;
     const bx = m.set(`<div class="note" style="margin:0 0 10px">Ключ выбирает сервер при посадке — шансы ниже честные. Гарантия: ${left <= 1 ? '<b>следующий сбор — точно редкий или лучше!</b>' : `редкий или лучше не позже чем через <b>${left}</b> ${plural(left, 'сбор', 'сбора', 'сборов')}`}.</div>
-      <div class="grid">${cards}${fert}</div><div class="note">Полив: +${Math.round(CFG.mods.water * 100)}% к шансу необычных и редче · удобрение: +${Math.round(CFG.mods.fertilizer * 100)}% · созревший ключ-родник рядом: +${Math.round(CFG.mods.springNear * 100)}% и чаще «водяные» ключи.</div>`);
+      <div class="grid">${cards}${fert}${pick}</div><div class="note">Полив: +${Math.round(CFG.mods.water * 100)}% к шансу необычных и редче · удобрение: +${Math.round(CFG.mods.fertilizer * 100)}% · созревший ключ-родник рядом: +${Math.round(CFG.mods.springNear * 100)}% и чаще «водяные» ключи.</div>`);
     bx.querySelectorAll('[data-buy]').forEach(btn => btn.onclick = () => buySeed(btn.dataset.buy, +btn.dataset.q, btn, m));
     bx.querySelectorAll('[data-item]').forEach(btn => btn.onclick = () => buyItem(btn.dataset.item, +btn.dataset.q, btn, m));
+    bx.querySelectorAll('[data-pick]').forEach(btn => btn.onclick = () => buyPick(+btn.dataset.pick, m));
   }
   if (t === 'plots') {
     const g = CFG.map.garden, np = G.me.nextParcel;
@@ -209,7 +213,8 @@ function renderCollection(t, m) {
         <button class="btn small" data-sell="${item}" data-q="1">Продать</button>${n > 1 ? `<button class="btn small gold" data-sell="${item}" data-q="all">Все</button>` : ''}</div>`;
     }).join('') : `<div class="empty">${img('tool_keyring')}Склад пуст — собери урожай!</div>`}</div>
     ${seeds.length ? `<h3 style="margin:16px 0 8px;text-align:center">Семена в мешке</h3><div class="list">${seeds.map(s => { const sd = SEED(s.id); return `<div class="li">${img(seedSpr(s.id), '', 'style="width:40px;height:48px;flex:none"')}<div class="grow">${esc(sd.name)} ×${s.n}<small>растёт ${fmtDur(sd.time)}${sd.night ? ' (ночью)' : ''}</small></div><button class="btn small blue" data-plant="${s.id}">Сажать</button></div>`; }).join('')}</div>` : ''}
-    ${G.inv.fert ? `<div class="list" style="margin-top:8px"><div class="li">${img('fert', '', 'style="width:40px;height:48px;flex:none"')}<div class="grow">Удобрение ×${G.inv.fert}<small>на растущую грядку</small></div><button class="btn small blue" data-plant="fert">Удобрять</button></div></div>` : ''}`);
+    ${G.inv.fert ? `<div class="list" style="margin-top:8px"><div class="li">${img('fert', '', 'style="width:40px;height:48px;flex:none"')}<div class="grow">Удобрение ×${G.inv.fert}<small>на растущую грядку</small></div><button class="btn small blue" data-plant="fert">Удобрять</button></div></div>` : ''}${junkListHTML()}`);
+    b.querySelectorAll('[data-junk]').forEach(btn => btn.onclick = () => sellJunk(btn.dataset.junk, m));
     b.querySelectorAll('[data-sell]').forEach(btn => btn.onclick = () => sell(btn.dataset.sell, btn.dataset.q, btn, m));
     b.querySelectorAll('[data-plant]').forEach(btn => btn.onclick = () => { Sound.play('click'); G.plantKey = btn.dataset.plant; m.close(); setTool('bag'); toast(G.plantKey === 'fert' ? 'Нажимай на растущие грядки' : 'Нажимай на пустые грядки', { icon: G.plantKey === 'fert' ? 'fert' : seedSpr(G.plantKey) }); });
   }

@@ -138,6 +138,15 @@ const SYN = {
   error: (c, d) => { tone(c, d, { f: 220, f2: 150, type: 'square', d: 0.18, v: 0.1 }); tone(c, d, { f: 160, type: 'square', t: 0.12, d: 0.2, v: 0.08 }); },
   whoosh: (c, d) => noise(c, d, { f: 400, f2: 3000, d: 0.5, v: 0.2, q: 0.7 }),
   pop: (c, d) => tone(c, d, { f: 400, f2: 900, type: 'sine', d: 0.1, v: 0.2 }),
+  // мини-игры
+  pin: (c, d) => tone(c, d, { f: 2400, f2: 1900, type: 'triangle', d: 0.03, v: 0.05 }),
+  tremble: (c, d) => { for (let i = 0; i < 4; i++) tone(c, d, { f: 140 + Math.random() * 30, type: 'square', t: i * 0.035, d: 0.03, v: 0.05 }); },
+  pinclick: (c, d) => { tone(c, d, { f: 3200, type: 'square', d: 0.015, v: 0.12 }); tone(c, d, { f: 1800, type: 'triangle', t: 0.02, d: 0.04, v: 0.08 }); },
+  pinset: (c, d) => { tone(c, d, { f: 900, f2: 600, type: 'square', d: 0.05, v: 0.1 }); tone(c, d, { f: 1400, type: 'triangle', t: 0.05, d: 0.08, v: 0.08 }); },
+  snap: (c, d) => { noise(c, d, { type: 'highpass', f: 3000, d: 0.08, v: 0.3 }); tone(c, d, { f: 700, f2: 200, type: 'square', d: 0.12, v: 0.1 }); },
+  cast: (c, d) => { noise(c, d, { f: 3000, f2: 600, d: 0.35, v: 0.15, q: 0.6 }); noise(c, d, { type: 'lowpass', f: 900, t: 0.35, d: 0.25, v: 0.2 }); },
+  bite: (c, d) => { noise(c, d, { type: 'lowpass', f: 700, d: 0.18, v: 0.3 }); tone(c, d, { f: 300, f2: 120, type: 'sine', d: 0.2, v: 0.2 }); },
+  splash: (c, d) => { noise(c, d, { f: 1800, f2: 400, d: 0.5, v: 0.3, q: 0.5 }); for (let i = 0; i < 5; i++) tone(c, d, { f: 900 + Math.random() * 900, t: 0.1 + i * 0.07, d: 0.06, v: 0.08 }); },
   // шаги героя — по теме фермы (тихо)
   step: (c, d, o) => {
     const k = o.type || 'soft';

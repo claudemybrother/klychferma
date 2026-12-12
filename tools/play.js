@@ -135,7 +135,7 @@ async function api(token, p, body = {}) {
   await page.evaluate(() => poll(true)); await page.waitForTimeout(600); await closeModals();
   await tapTile(ch.x, ch.y); await waitFor(() => [...document.querySelectorAll('.win-head')].some(x => /Сундук/.test(x.textContent)));
   wt = await page.evaluate(() => [...document.querySelectorAll('.win-head')].map(x => x.textContent).join('|'));
-  ok(/Сундук открыт/.test(wt), 'герой дошёл до сундука и открыл его ключом');
+  ok(/Сундук открыт/.test(wt), 'герой дошёл до сундука и открыл его ключом: ' + wt);
   await closeModals(); await page.waitForTimeout(400);
   await tapTile(3, 6); await waitFor(() => [...document.querySelectorAll('.win-head')].some(x => /Задания/.test(x.textContent)));
   await page.waitForTimeout(800);

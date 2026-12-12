@@ -68,7 +68,7 @@ Extra.add(() => {
 TapHandlers.owner = () => { Sound.play('click'); toast(`Это ${G.visit.owner.name} — хозяин фермы`, { icon: 'hero_' + (G.visit.owner.costume || 'default') + '_d0' }); };
 TapHandlers.chest = hit => {
   const c = hit.chest;
-  enqueue({ key: 'chest:' + c.id, cells: [[c.x, c.y]], icon: 'chest', run: () => openChest(c) });
+  enqueue({ key: 'chest:' + c.id, cells: [[c.x, c.y]], icon: 'chest', run: () => chestChoice(c) });
 };
 TapHandlers.gnome = () => { Sound.play('click'); toast(`Гном-слесарь работает до ${new Date(G.extra.gnomeUntil).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`, { icon: 'gnome' }); };
 async function openChest(c) {
@@ -99,6 +99,11 @@ function renderWorkshop(t, m) {
       <div class="meta">Ржавых ключей на складе: <b>${total}</b></div>
       <div class="row"><button class="btn gold${total >= W.smelt.count ? '' : ' off'}" data-smelt>🔥 Переплавить</button></div></div>`);
     const x = b.querySelector('[data-smelt]');
+    const R = CFG.mini.LOCKPICK.recipe.rusty, junkN = Object.entries(G.inv).filter(([k]) => k.startsWith('junk:')).reduce((s, [, n]) => s + n, 0), can = total + junkN >= R;
+    const pc = el('div', 'card'); pc.style.cssText = 'max-width:420px;margin:10px auto 0';
+    pc.innerHTML = `${img('pick', '', 'style="width:64px;height:64px"')}<div class="nm">${R} ржавых ключа или хлама из пруда → отмычка</div><div class="meta">Есть: ржавых ${total}, хлама ${junkN}</div><div class="row"><button class="btn${can ? '' : ' off'}">🔧 Сделать отмычку</button></div>`;
+    if (can) pc.querySelector('button').onclick = () => craftPick(m);
+    b.appendChild(pc);
     if (total >= W.smelt.count) x.onclick = async () => { try { const r = await api('/api/workshop/smelt'); Sound.play('plant'); applyState(r.state); showLoot('Переплавка', { seeds: { [r.seed]: 1 } }); renderWorkshop('smelt', m); tutorEvent('craft'); } catch (e) { oops(e); } };
   }
   if (t === 'dis') {

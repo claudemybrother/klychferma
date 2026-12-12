@@ -39,6 +39,7 @@ const OBJECTS = [
   { id: 'well',     sprite: 'well',      x: 2,  y: 12, w: 2, h: 2, zone: 'garden' },
   { id: 'workshop', sprite: 'workshop',  x: 27, y: 3,  w: 5, h: 4, zone: 'workshop', action: 'workshop' },
   { id: 'anvil',    sprite: 'anvil',     x: 29, y: 8,  w: 1, h: 1, zone: 'workshop', action: 'workshop' },
+  { id: 'fishing',  sprite: 'fish_spot', x: 37, y: 8,  w: 1, h: 1, zone: 'pond', action: 'fish' },   // мостки: рыбалка
   { id: 'spring_src', sprite: 'spring_src', x: 41, y: 12, w: 2, h: 2, zone: 'pond' },
   { id: 'detector', sprite: 'detector_spot', x: 7, y: 26, w: 2, h: 2, zone: 'dump', action: 'dig' },
   { id: 'junk1',    sprite: 'junk_pile', x: 3,  y: 21, w: 2, h: 2, zone: 'dump' },

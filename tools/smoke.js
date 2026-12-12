@@ -274,6 +274,64 @@ const RANK = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
   const cfg = await fetch(BASE + '/api/config').then(x => x.json());
   ok(cfg.donate.every(d => d.price >= 1 && d.price <= 13), 'все цены доната в пределах 1–13 голосов');
 
+section('Этап 3: взлом замков и рыбалка');
+  const L = await login('Взломщик ' + tag);
+  for (let i = 0; i < 8; i++) await api(L, '/api/dev/coins');        // 8000 монет, 9+ уровень
+  r = await api(L, '/api/dev/time', { ms: 4 * 3600e3 });
+  const lch = r.state.extra.chests[0];
+  ok(lch, 'сундук для взлома: ' + (lch && lch.tier));
+  r = await api(L, '/api/lock/start', { chest: lch.id });
+  ok(!r.ok && /отмычк/.test(r.error), 'без отмычки не взломать');
+  r = await api(L, '/api/pick/buy', { n: 3 });
+  ok(r.ok && r.picks === 3, 'купил 3 отмычки за ' + r.cost + ' монет');
+  r = await api(L, '/api/lock/start', { chest: lch.id });
+  ok(r.ok && r.lock.pins >= 3 && r.lock.pins <= 6 && !('pins_h' in r.lock) && JSON.stringify(r).match(/"pos":\[0(,0)*\]/), 'взлом начат: штифтов ' + r.lock.pins + ', высоты штифтов клиенту не отданы');
+  const lid = r.lock.id, pins = (await api(L, '/api/dev/lockpins')).pins;
+  r = await api(L, '/api/lock/move', { id: lid, pin: 0, h: pins[0] });
+  ok(r.ok && r.tremble === true, 'на верной высоте штифт дрожит' + (r.click ? ' и щёлкает' : ''));
+  const far = pins[0] <= 3 ? 6 : 1;
+  r = await api(L, '/api/lock/move', { id: lid, pin: 0, h: far });
+  ok(r.ok && r.tremble === false && r.click === false, 'далеко от верной — тишина');
+  let brokeSeen = false, sets = 0;
+  for (let i = 0; i < 6 && !brokeSeen; i++) { r = await api(L, '/api/lock/set', { id: lid, pin: 0 }); if (r.broke) brokeSeen = true; await api(L, '/api/lock/move', { id: lid, pin: 0, h: far }); sets++; }
+  ok(r.ok === false || brokeSeen, 'неверная фиксация сбрасывает штифт' + (brokeSeen ? ' (и отмычка сломалась)' : ''));
+  r = await api(L, '/api/state'); const picksLeft = r.inventory.pick || 0;
+  if (picksLeft < 1) { await api(L, '/api/pick/buy', { n: 1 }); }
+  const lid2 = (await api(L, '/api/lock/start', { chest: lch.id })).lock.id, pins2 = (await api(L, '/api/dev/lockpins')).pins;
+  for (let i = 0; i < pins2.length; i++) { await api(L, '/api/lock/move', { id: lid2, pin: i, h: pins2[i] }); r = await api(L, '/api/lock/set', { id: lid2, pin: i }); }
+  ok(r.ok && r.won && r.loot && r.loot.coins > 0 && !r.state.extra.chests.some(c => c.id === lch.id), 'все штифты на месте — сундук открыт: +' + (r.loot && r.loot.coins) + ' монет');
+  r = await api(L, '/api/lock/move', { id: lid2, pin: 0, h: 1 });
+  ok(!r.ok, 'законченный взлом не продолжить');
+  const L0 = await login('Новичок-рыбак ' + tag);
+  r = await api(L0, '/api/pick/craft');
+  ok(!r.ok && /Мастерская/.test(r.error), 'отмычку в мастерской — только когда мастерская открыта');
+  r = await api(L0, '/api/fish/cast');
+  ok(!r.ok && /Пруд/.test(r.error), 'без Пруда-родника не порыбачить');
+  // у Взломщика 9+ уровень — мастерская и пруд открыты
+  await api(L, '/api/dev/give', { item: 'key:domofon:rusty', qty: 2 });
+  r = await api(L, '/api/pick/craft');
+  ok(r.ok && r.state.inventory.pick >= 1 && !r.state.inventory['key:domofon:rusty'], 'отмычка из 2 ржавых ключей');
+  r = await api(L, '/api/fish/cast');
+  ok(r.ok && r.cast.biteIn >= 2000 && r.fish.bait === 4, 'заброс: поклёвка через ' + r.cast.biteIn + ' мс, наживки ' + r.fish.bait);
+  let cast = r.cast;
+  r = await api(L, '/api/fish/hook', { id: cast.id });
+  ok(r.ok && !r.caught && r.why === 'early', 'подсёк раньше поклёвки — рыба испугалась');
+  cast = (await api(L, '/api/fish/cast')).cast;
+  await api(L, '/api/dev/fishbite', { ago: 5000 });
+  r = await api(L, '/api/fish/hook', { id: cast.id });
+  ok(r.ok && !r.caught && r.why === 'late', 'опоздал — сорвалась');
+  const caught = [];
+  for (let i = 0; i < 3; i++) { cast = (await api(L, '/api/fish/cast')).cast; await api(L, '/api/dev/fishbite', { ago: 100 }); r = await api(L, '/api/fish/hook', { id: cast.id }); if (r.caught) caught.push(JSON.stringify(r.loot)); }
+  ok(caught.length === 3, 'вовремя подсёк — улов: ' + caught.join(' | '));
+  r = await api(L, '/api/fish/cast');
+  ok(!r.ok && /Наживка/.test(r.error), 'наживка кончилась: ' + r.error);
+  r = await api(L, '/api/fish/hook', { id: 'fake' });
+  ok(!r.ok, 'без заброса подсечь нельзя');
+  await api(L, '/api/dev/give', { item: 'junk:boot', qty: 3 });
+  const boots = (await api(L, '/api/state')).inventory['junk:boot'];
+  r = await api(L, '/api/junk/sell', { id: 'boot' });
+  ok(r.ok && r.coins === 2 * boots && !r.state.inventory['junk:boot'], `сапоги проданы: ${boots} шт → +${r.coins}`);
+
   section('Этап 2: посты и приглашения');
   const F = await login('Пригласивший ' + tag), N1 = await login('Новичок ' + tag);
   let inf = await api(F, '/api/invite/info');

@@ -619,6 +619,45 @@ S.decor_fountain = svg(128, 128, shadow(64, 118, 58, 8) + toon(P('M8 88Q8 66 64 
   toon(P('M20 88Q20 76 64 76Q108 76 108 88Q108 100 64 100Q20 100 20 88Z'), PAL.water, { sw: 4 }) + toon(P('M56 50H72V86H56Z'), PAL.stone, { sw: 4 }) +
   `<g transform="translate(38 -6) scale(.55)">${toon(P(circ(48, 22, 17) + circ(48, 22, 7)) + P('M43 38H53V80H43Z'), PAL.water)}</g>` +
   line('M64 30Q44 40 36 80M64 30Q84 40 92 80', '#bfefff', 3.5));
+
+// ======================= ВОДЯНЫЕ КЛЮЧИ (только с рыбалки) =======================
+// бородка + стержень, общий кусок для простых ключей
+const keyBody = (c, x = 48) => toon(P(`M${x - 5} 44H${x + 5}V84L${x} 90L${x - 5} 84Z`) + P(`M${x + 5} 60H${x + 15}V65H${x + 10}V70H${x + 16}V76H${x + 5}Z`), c);
+S.key_boathouse = svg(96, 96, keyBody(PAL.brass) + line('M47 50V82', '#c58a1c', 2.5) +
+  toon(P(circ(48, 26, 18) + circ(48, 26, 7)), PAL.brass) +
+  // поплавок-брелок на кольце
+  line('M30 34Q18 40 20 52', OL, 3) + toon(P('M20 50C26 50 28 56 28 62C28 70 24 76 20 76C16 76 12 70 12 62C12 56 14 50 20 50Z'), PAL.red, { sw: 4 }) +
+  `<rect x="12" y="62" width="16" height="6" fill="#fff" stroke="${OL}" stroke-width="2"/>` + hl('M36 18C39 13 44 11 48 11C44 14 40 18 38 23Z'));
+S.key_icehole = svg(96, 96, `<g opacity=".95">` + keyBody({ base: '#d6f3ff', shade: '#7fc3e6' }) +
+  toon(P(circ(48, 26, 18) + circ(48, 26, 7)), { base: '#d6f3ff', shade: '#7fc3e6' }) + `</g>` +
+  toon(P('M34 42L37 54L40 42Z') + P('M56 42L58 50L61 42Z') + P('M44 86L47 95L50 86Z'), { base: '#ffffff', shade: '#a9dcf5' }, { sw: 3 }) +
+  line('M36 20L44 26M52 18L58 24', '#ffffff', 3) + sparkle(72, 18, 7) + sparkle(22, 60, 5));
+S.key_mermaid = svg(96, 96, keyBody({ base: '#46d3b8', shade: '#178f84' }) +
+  // головка — хвост русалки
+  toon(P('M48 46C40 40 36 30 40 20C34 16 26 12 20 14C24 22 30 26 38 28C34 36 38 44 48 46Z') + P('M48 46C56 40 60 30 56 20C62 16 70 12 76 14C72 22 66 26 58 28C62 36 58 44 48 46Z'), { base: '#5fe0c8', shade: '#1d9c8c' }) +
+  line('M44 30Q48 34 52 30M43 38Q48 42 53 38', '#c7fff3', 2.5) + `<circle cx="48" cy="22" r="5" fill="#ffd2f0" stroke="${OL}" stroke-width="2.5"/>` + sparkle(80, 40, 6, '#c7fff3'));
+S.key_bridge = svg(96, 96, `<circle cx="48" cy="22" r="14" fill="none" stroke="${OL}" stroke-width="8"/><circle cx="48" cy="22" r="14" fill="none" stroke="#dbe3ea" stroke-width="4"/>` +
+  `<g transform="rotate(-28 48 36)">` + keyBody(PAL.silver, 48) + `</g>` + `<g transform="rotate(24 48 36)">` + keyBody(PAL.brass, 48) + `</g>` + keyBody(PAL.iron, 48) +
+  toon(P('M14 80C14 74 18 68 20 66C22 68 26 74 26 80C26 84 23 87 20 87C17 87 14 84 14 80Z') + P('M72 72C72 68 75 64 76 62C77 64 80 68 80 72C80 75 78 77 76 77C74 77 72 75 72 72Z'), PAL.water, { sw: 3 }));
+
+// ======================= МУСОР ИЗ ПРУДА, ОТМЫЧКА, РЫБАЛКА =======================
+S.junk_boot = svg(96, 96, shadow(46, 88, 34, 6) + toon(P('M30 10H58V56L80 64Q88 68 86 78V84H22V70Q26 60 30 56Z'), { base: '#7c6a4e', shade: '#4e3f2b' }) +
+  line('M30 70H86', '#4e3f2b', 4) + line('M36 20H54M36 32H54', '#a8946e', 3) + toon(P('M60 14C66 10 70 14 66 20C64 24 58 22 60 14Z'), PAL.leaf, { sw: 3 }));
+S.junk_can = svg(96, 96, shadow(48, 88, 26, 6) + toon(P('M26 24H70V82Q48 90 26 82Z'), PAL.steel) + `<ellipse cx="48" cy="24" rx="22" ry="7" fill="#dfe6ee" stroke="${OL}" stroke-width="4"/>` +
+  `<rect x="26" y="42" width="44" height="22" fill="#e86a4a" stroke="${OL}" stroke-width="3"/>` + line('M34 53H62', '#fff', 3) + line('M60 22L72 10', OL, 4));
+S.junk_bunch = svg(96, 96, `<circle cx="48" cy="30" r="18" fill="none" stroke="${OL}" stroke-width="9"/><circle cx="48" cy="30" r="18" fill="none" stroke="#b07b47" stroke-width="5"/>` +
+  toon(P('M28 46H34V80H28Z') + P('M44 50H50V86H44Z') + P('M60 46H66V78H60Z'), PAL.iron, { sw: 4 }));
+S.pick = svg(96, 96, toon(P('M18 80L30 68L36 74L24 86Z') + P('M30 68L70 28L74 32L36 74Z') + P('M70 28L80 12L86 16L74 32Z'), PAL.steel, { sw: 5 }) +
+  toon(P('M12 74L28 58L42 72L26 88Z'), PAL.red, { sw: 5 }) + line('M20 74L28 82M24 70L32 78', '#ffb4a6', 2.5) + sparkle(78, 44, 6));
+S.fish_spot = svg(96, 128, shadow(48, 120, 38, 7) + toon(P('M44 40H52V120H44Z'), PAL.woodDark) +
+  toon(P('M12 14H84Q88 14 88 18V46Q88 50 84 50H12Q8 50 8 46V18Q8 14 12 14Z'), PAL.wood) +
+  toon(P('M22 32C30 22 46 22 56 32C46 42 30 42 22 32Z') + P('M56 32L68 22V42Z'), PAL.blue, { sw: 3.5 }) + `<circle cx="30" cy="30" r="2.5" fill="${OL}"/>` +
+  // удочка, прислонённая к столбу, и ведёрко
+  line('M58 118L84 58', OL, 5) + line('M58 118L84 58', '#c58a1c', 2.5) + line('M84 58Q92 80 88 96', '#ffffff', 1.5) +
+  toon(P('M14 96H38L35 120H17Z'), PAL.steel, { sw: 4 }) + line('M14 96Q26 82 38 96', OL, 3));
+S.bobber = svg(64, 80, toon(P('M32 4V20') + P('M32 20C44 20 52 32 52 44C52 60 42 72 32 72C22 72 12 60 12 44C12 32 20 20 32 20Z'), PAL.red, { sw: 4 }) +
+  `<path d="M12 46H52C52 60 42 72 32 72C22 72 12 60 12 46Z" fill="#fff" stroke="${OL}" stroke-width="4"/>` + line('M32 2V20', OL, 4) + hl('M20 34C22 28 26 25 30 24C27 28 24 32 23 38Z'));
+
 // «Ключ дружбы» — награда за приглашённого друга: ключ с бородкой-сердцем на постаменте
 S.decor_friendship = svg(64, 96, shadow(32, 90, 22, 5) + toon(P('M12 66H52V88H12Z'), { base: '#e8a0c0', shade: '#b06088' }, { sw: 4 }) + line('M14 72H50', '#fff', 2) +
   `<g transform="translate(10 -2) scale(.46)">` + toon(P('M48 46C26 34 14 24 14 14C14 6 20 2 27 2C34 2 40 6 48 14C56 6 62 2 69 2C76 2 82 6 82 14C82 24 70 34 48 46Z') + P('M44 40H52V128H44Z') + P('M52 104H66V128H52Z'), PAL.gold, { sw: 8 }) +
