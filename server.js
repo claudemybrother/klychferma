@@ -34,6 +34,8 @@ function publicConfig() {
       rustySellFactor: C.BALANCE.rustySellFactor, maxPaidPlots: C.BALANCE.maxPaidPlots,
       neighborWatersPerDay: C.BALANCE.neighborWatersPerDay, tossesPerDay: C.BALANCE.tossesPerDay },
     sprites: scan(path.join(PUBLIC, 'assets', 'sprites'), ['.png', '.webp', '.svg']),
+    themes: C.THEMES, signMax: C.FARM_SIGN_MAX,
+    themeAssets: Object.fromEntries(C.THEMES.map(t => [t.id, scan(path.join(PUBLIC, 'assets', 'themes', t.id), ['.png', '.webp', '.svg'])])),
     sfx: scan(path.join(PUBLIC, 'assets', 'sfx'), ['.ogg', '.mp3', '.wav']),
     devAuth: auth.DEV_AUTH, devPayments: pay.DEV, ovkUrl: ovk.OVK_URL,
   };

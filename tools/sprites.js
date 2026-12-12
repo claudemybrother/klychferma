@@ -682,10 +682,181 @@ S.logo = svg(640, 290,
 
 // ======================= ЗАПИСЬ =======================
 let n = 0;
+// ======================= ТЕМЫ ФЕРМ (этап 2.1) =======================
+// Каждая тема подменяет спрайты с теми же именами в public/assets/themes/<id>/.
+// Размеры совпадают с обычными: grass 128², plot 120×92, house 240², tree 200×230, bush 110×84,
+// stone 80×56, lantern 64×160, sign_farm 128×96.
+const TH = { village: {}, autumn: {}, garage: {}, keyhole: {}, retro: {}, dungeon: {} };
+// табличка с названием фермы (текст рисует игра поверх доски)
+const signFarm = (board, post, extra = '') => svg(128, 96, shadow(64, 90, 44, 5) +
+  toon(P('M28 50H38V90H28Z') + P('M90 50H100V90H90Z'), post, { sw: 4.5 }) +
+  toon(P('M10 14Q10 6 18 6H110Q118 6 118 14V52Q118 60 110 60H18Q10 60 10 52Z'), board) + extra);
+S.sign_farm = signFarm(PAL.wood, PAL.woodDark, line('M18 22H110M18 44H110', '#b97d43', 2) + `<circle cx="18" cy="14" r="2.2" fill="${OL}"/><circle cx="110" cy="14" r="2.2" fill="${OL}"/>`);
+
+// --- Осенний сад ---
+{
+  const r = seeded(31); let g = `<rect width="128" height="128" fill="#c99a45"/>`;
+  for (let i = 0; i < 14; i++) g += `<ellipse cx="${6 + r() * 116}" cy="${6 + r() * 116}" rx="${8 + r() * 10}" ry="${5 + r() * 5}" fill="${r() > .5 ? '#d8ab52' : '#b8863a'}" opacity=".7"/>`;
+  for (let i = 0; i < 16; i++) { const x = 8 + r() * 112, y = 10 + r() * 110; g += line(`M${x - 4} ${y - 6}L${x} ${y}L${x + 1} ${y - 8}M${x} ${y}L${x + 5} ${y - 5}`, r() > .5 ? '#a8742e' : '#e0b860', 1.8); }
+  for (let i = 0; i < 9; i++) { const x = 10 + r() * 108, y = 10 + r() * 108, c = ['#e0662a', '#f0a030', '#c8402a', '#e8c040'][i % 4]; g += `<path d="M${x} ${y - 5}Q${x + 5} ${y} ${x} ${y + 5}Q${x - 5} ${y} ${x} ${y - 5}Z" fill="${c}" stroke="#6b3a16" stroke-width="1" transform="rotate(${r() * 180} ${x} ${y})"/>`; }
+  TH.autumn.grass = svg(128, 128, g);
+  const canopy = (c1, c2) => toon(`<circle cx="60" cy="110" r="44"/><circle cx="140" cy="110" r="44"/><circle cx="100" cy="70" r="56"/><circle cx="100" cy="128" r="42"/>`, { base: c1, shade: c2 });
+  TH.autumn.tree = svg(200, 230, shadow(100, 212, 70, 14, 0.3) + toon(P('M88 150Q86 190 78 210H122Q114 190 112 150Z'), PAL.woodDark) +
+    canopy('#f0902a', '#b85a18') + hl('M66 56C76 34 100 24 122 28C100 34 84 46 76 66Z', 0.35) +
+    [[70, 96, '#e0482a'], [128, 80, '#f4c040'], [112, 132, '#e0482a'], [150, 118, '#f4c040'], [86, 140, '#f4c040']].map(([x, y, c]) => `<path d="M${x} ${y - 6}Q${x + 6} ${y} ${x} ${y + 6}Q${x - 6} ${y} ${x} ${y - 6}Z" fill="${c}" stroke="${OL}" stroke-width="1.5"/>`).join(''));
+  TH.autumn.tree_2 = svg(200, 230, shadow(100, 212, 70, 14, 0.3) + toon(P('M88 150Q86 190 78 210H122Q114 190 112 150Z'), PAL.woodDark) +
+    canopy('#d8482a', '#8f2a18') + hl('M66 56C76 34 100 24 122 28C100 34 84 46 76 66Z', 0.3));
+  const pumpkin = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">` + toon(`<ellipse cx="-14" cy="0" rx="16" ry="18"/><ellipse cx="14" cy="0" rx="16" ry="18"/><ellipse cx="0" cy="0" rx="18" ry="20"/>`, { base: '#f08a28', shade: '#b85a10' }, { sw: 4 }) +
+    line('M-8 -16Q-12 0 -8 16M8 -16Q12 0 8 16', '#c86a18', 2) + toon(P('M-3 -20H3L5 -30H-1Z'), PAL.woodDark, { sw: 3 }) + `</g>`;
+  TH.autumn.bush = svg(110, 84, shadow(55, 74, 44, 8) + toon(`<circle cx="32" cy="54" r="20"/><circle cx="78" cy="54" r="20"/>`, { base: '#8aa83a', shade: '#5a7a22' }) + pumpkin(38, 52, 0.9) + pumpkin(74, 58, 0.7));
+  TH.autumn.stone = svg(80, 56, shadow(40, 48, 32, 6) + toon(P('M8 44Q12 22 40 18Q68 22 72 44Q40 54 8 44Z'), { base: '#e08a3a', shade: '#a8561a' }) +
+    [[26, 32, '#e8c040'], [48, 28, '#d8482a'], [58, 38, '#f4c040'], [36, 40, '#c8402a']].map(([x, y, c]) => `<path d="M${x} ${y - 5}Q${x + 5} ${y} ${x} ${y + 5}Q${x - 5} ${y} ${x} ${y - 5}Z" fill="${c}" stroke="${OL}" stroke-width="1"/>`).join(''));
+  TH.autumn.house = S.house.replace(/#d0573c/g, '#e8892a').replace(/#8f3423/g, '#a8561a').replace(/#a63d28/g, '#c86a18') .replace('</svg>',
+    [[40, 96, '#e0482a'], [110, 60, '#f4c040'], [170, 90, '#d8482a'], [196, 108, '#f0902a']].map(([x, y, c]) => `<path d="M${x} ${y - 6}Q${x + 6} ${y} ${x} ${y + 6}Q${x - 6} ${y} ${x} ${y - 6}Z" fill="${c}" stroke="${OL}" stroke-width="1.5"/>`).join('') + pumpkin(44, 204, 0.8) + '</svg>');
+  const leaves = [[24, 20, '#e0482a'], [90, 60, '#f4c040'], [60, 34, '#f0902a']].map(([x, y, c]) => `<path d="M${x} ${y - 5}Q${x + 5} ${y} ${x} ${y + 5}Q${x - 5} ${y} ${x} ${y - 5}Z" fill="${c}" stroke="${OL}" stroke-width="1"/>`).join('');
+  TH.autumn.plot = S.plot.replace('</svg>', leaves + '</svg>');
+  TH.autumn.plot_wet = S.plot_wet.replace('</svg>', leaves + '</svg>');
+  TH.autumn.sign_farm = signFarm({ base: '#c97a3a', shade: '#8a4a1e' }, PAL.woodDark, `<path d="M104 10Q112 16 104 22Q96 16 104 10Z" fill="#e0482a" stroke="${OL}" stroke-width="1.5"/>`);
+}
+
+// --- Гаражный кооператив ---
+{
+  const r = seeded(17); let g = `<rect width="128" height="128" fill="#6d7179"/>`;
+  for (let i = 0; i < 90; i++) g += `<rect x="${r() * 126}" y="${r() * 126}" width="2" height="2" fill="${r() > .5 ? '#7d828a' : '#5d6168'}"/>`;
+  g += line('M10 30L34 42L40 64L62 70', '#3d4046', 2) + line('M80 96L96 88L112 100', '#3d4046', 2) + line('M70 14L74 30', '#3d4046', 1.5);
+  g += `<ellipse cx="96" cy="40" rx="14" ry="7" fill="#2a2c30" opacity=".5"/><ellipse cx="30" cy="104" rx="10" ry="5" fill="#2a2c30" opacity=".45"/>`;
+  TH.garage.grass = svg(128, 128, g);
+  // гараж-«ракушка»: металлический полуцилиндр
+  TH.garage.tree = svg(200, 230, shadow(100, 214, 86, 12, 0.35) + toon(P('M14 210V130Q14 60 100 60Q186 60 186 130V210Z'), { base: '#5a9a6a', shade: '#2f6a3e' }) +
+    [80, 100, 120, 140, 160, 180].map(y => line(`M20 ${y + 20}H180`, '#3f7a4e', 2)).join('') + toon(P('M70 140H130V210H70Z'), { base: '#4a7a58', shade: '#2a5236' }, { sw: 4 }) +
+    `<circle cx="120" cy="176" r="4" fill="#ccc" stroke="${OL}" stroke-width="2"/>` + rustSpots([[40, 120, 6], [160, 150, 5], [90, 90, 4]]) + hl('M30 120Q36 80 80 70Q48 86 40 126Z', 0.3));
+  const tire = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">` + toon(`<ellipse cx="0" cy="0" rx="40" ry="16"/>`, { base: '#2c2e33', shade: '#16171a' }, { sw: 4 }) + `<ellipse cx="0" cy="0" rx="20" ry="7" fill="#101114"/>` + line('M-32 -4L-26 6M-14 -12L-10 12M14 -12L10 12M32 -4L26 6', '#44474e', 2) + `</g>`;
+  TH.garage.tree_2 = svg(200, 230, shadow(100, 214, 60, 10, 0.35) + tire(100, 196, 1.3) + tire(100, 170, 1.3) + tire(100, 144, 1.3) + tire(100, 118, 1.3) + tire(100, 92, 1.3));
+  TH.garage.tree_3 = svg(200, 230, shadow(100, 214, 50, 9, 0.35) + toon(P('M60 210V80Q60 70 100 70Q140 70 140 80V210Q140 218 100 218Q60 218 60 210Z'), { base: '#3c6aa8', shade: '#22467a' }) +
+    line('M60 110Q100 120 140 110M60 170Q100 180 140 170', '#22467a', 4) + `<ellipse cx="100" cy="76" rx="40" ry="9" fill="#2e558a" stroke="${OL}" stroke-width="4"/>` + rustSpots([[80, 140, 7], [120, 190, 6], [110, 96, 5]]));
+  TH.garage.bush = svg(110, 84, shadow(55, 74, 44, 8) + tire(55, 58, 1) + toon(`<circle cx="44" cy="46" r="12"/><circle cx="62" cy="40" r="14"/><circle cx="72" cy="50" r="10"/>`, { base: '#6aa040', shade: '#3f6a22' }, { sw: 4 }));
+  TH.garage.stone = svg(80, 56, shadow(40, 50, 32, 6) + toon(P('M10 18H70V48H10Z'), { base: '#a8acb3', shade: '#767b84' }) + `<rect x="22" y="26" width="12" height="14" fill="#5d6168"/><rect x="46" y="26" width="12" height="14" fill="#5d6168"/>`);
+  TH.garage.house = svg(240, 240, shadow(120, 220, 104, 14, 0.35) +
+    toon(P('M24 90H216V214H24Z'), { base: '#b5583a', shade: '#7a3420' }) +
+    Array.from({ length: 6 }, (_, j) => Array.from({ length: 8 }, (_, i) => `<rect x="${28 + i * 24 + (j % 2) * 12}" y="${96 + j * 19}" width="22" height="17" fill="none" stroke="#8a3c22" stroke-width="2"/>`).join('')).join('') +
+    toon(P('M14 94L24 70H216L226 94Z'), { base: '#5d6168', shade: '#3a3d44' }) +
+    toon(P('M60 120H180V214H60Z'), { base: '#9aa3ae', shade: '#6d7681' }) + [136, 152, 168, 184, 200].map(y => line(`M62 ${y}H178`, '#6d7681', 3)).join('') +
+    line('M120 70V84', OL, 4) + `<circle cx="120" cy="92" r="9" fill="#fff4b0" stroke="${OL}" stroke-width="3"/>` +
+    toon(P('M84 98H156V114H84Z'), { base: '#e8e8e8', shade: '#b0b0b0' }, { sw: 3 }) + `<text x="120" y="111" font-family="Comic Sans MS,Comic Sans,cursive" font-weight="700" font-size="12" text-anchor="middle" fill="#3b2314">КЛЮЧИ</text>`);
+  const tirePlot = wet => svg(120, 92, `<ellipse cx="60" cy="56" rx="56" ry="32" fill="#1a1b1e" stroke="${OL}" stroke-width="5"/>` + `<ellipse cx="60" cy="52" rx="54" ry="28" fill="#2c2e33"/>` +
+    `<ellipse cx="60" cy="50" rx="38" ry="18" fill="${wet ? '#5a3a1e' : '#8a5a32'}" stroke="#101114" stroke-width="3"/>` + line('M34 48Q60 44 86 48M38 56Q60 52 82 56', wet ? '#3e2610' : '#6a4222', 3) +
+    [[14, 44], [104, 44], [30, 74], [90, 74], [60, 80]].map(([x, y]) => line(`M${x - 3} ${y - 4}L${x + 3} ${y + 4}`, '#44474e', 3)).join('') + (wet ? `<ellipse cx="50" cy="46" rx="10" ry="3" fill="#fff" opacity=".2"/>` : ''));
+  TH.garage.plot = tirePlot(false); TH.garage.plot_wet = tirePlot(true);
+  TH.garage.lantern = svg(64, 160, shadow(32, 152, 18, 5) + toon(P('M29 30H35V152H29Z'), { base: '#6d7179', shade: '#3d4046' }, { sw: 4 }) +
+    line('M32 30L50 30L50 40', OL, 4) + `<circle cx="50" cy="46" r="8" fill="#fff4b0" stroke="${OL}" stroke-width="3"/>` + hl('M46 42L50 40L48 46Z', 0.8));
+  TH.garage.sign_farm = signFarm({ base: '#b8c0ca', shade: '#7d8794' }, { base: '#5d6168', shade: '#3a3d44' }, [16, 112].map(x => `<circle cx="${x}" cy="14" r="2.5" fill="#5d6168"/><circle cx="${x}" cy="52" r="2.5" fill="#5d6168"/>`).join(''));
+}
+
+// --- Внутри замочной скважины ---
+{
+  const r = seeded(53); let g = `<rect width="128" height="128" fill="#b08a3a"/>`;
+  g += `<rect x="0" y="0" width="64" height="64" fill="#b8923e"/><rect x="64" y="64" width="64" height="64" fill="#b8923e"/>`;
+  for (const [x, y] of [[6, 6], [58, 6], [6, 58], [58, 58], [70, 70], [122, 70], [70, 122], [122, 122], [70, 6], [122, 6], [6, 70], [6, 122], [58, 70], [58, 122], [70, 58], [122, 58]]) g += `<circle cx="${x}" cy="${y}" r="3" fill="#e8c35a" stroke="#6a4a18" stroke-width="1.5"/>`;
+  for (let i = 0; i < 10; i++) { const x = r() * 120, y = r() * 120; g += line(`M${x} ${y}l${8 + r() * 14} ${r() * 4 - 2}`, '#d8b45a', 1); }
+  g += line('M0 64H128M64 0V128', '#7a5a22', 2);
+  TH.keyhole.grass = svg(128, 128, g);
+  const gear = (cx, cy, R, n, c) => { let d = ''; for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n, rr = i % 2 ? R : R * 1.22, a2 = (i + 1) * Math.PI / n; d += (i ? 'L' : 'M') + (cx + Math.cos(a) * rr) + ' ' + (cy + Math.sin(a) * rr) + 'L' + (cx + Math.cos(a2 - 0.08) * rr) + ' ' + (cy + Math.sin(a2 - 0.08) * rr); } return toon(P(d + 'Z' + circ(cx, cy, R * 0.35)), c); };
+  TH.keyhole.tree = svg(200, 230, shadow(100, 214, 70, 12, 0.35) + toon(P('M92 150H108V214H92Z'), { base: '#8a6a2a', shade: '#5a4214' }) + gear(100, 104, 70, 12, { base: '#e0b848', shade: '#9a7418' }) + hl('M50 70Q70 40 100 36Q74 52 62 80Z', 0.35));
+  TH.keyhole.tree_2 = svg(200, 230, shadow(100, 214, 50, 10, 0.35) + [0, 1, 2].map(i => toon(P(`M${64 + i * 26} ${210}V${70 + i * 30}Q${64 + i * 26} ${60 + i * 30} ${76 + i * 26} ${60 + i * 30}Q${88 + i * 26} ${60 + i * 30} ${88 + i * 26} ${70 + i * 30}V210Z`), { base: i === 1 ? '#c87a3a' : '#e8c35a', shade: i === 1 ? '#8a4a1a' : '#9a7418' })).join('') +
+    line('M70 120V200M96 150V200M122 180V200', '#fff4b0', 3));
+  TH.keyhole.tree_3 = svg(200, 230, shadow(100, 214, 44, 9, 0.35) + Array.from({ length: 8 }, (_, i) => `<ellipse cx="100" cy="${200 - i * 18}" rx="40" ry="10" fill="none" stroke="${OL}" stroke-width="9"/><ellipse cx="100" cy="${200 - i * 18}" rx="40" ry="10" fill="none" stroke="${i % 2 ? '#d8b04a' : '#f0d070'}" stroke-width="4"/>`).join(''));
+  TH.keyhole.bush = svg(110, 84, shadow(55, 74, 44, 8) + gear(38, 52, 22, 8, { base: '#c8963a', shade: '#8a5a18' }) + gear(74, 46, 18, 7, { base: '#e8c35a', shade: '#9a7418' }));
+  TH.keyhole.stone = svg(80, 56, shadow(40, 48, 30, 6) + toon(P(circ(40, 30, 22)), { base: '#c8a048', shade: '#8a6420' }) + line('M26 30H54M40 16V44', '#5a3e10', 5));
+  TH.keyhole.house = svg(240, 240, shadow(120, 220, 96, 14, 0.35) + toon(P('M36 214V110Q36 40 120 40Q204 40 204 110V214Z'), { base: '#d8b04a', shade: '#9a7418' }) +
+    `<circle cx="120" cy="112" r="56" fill="#b88a2a" stroke="${OL}" stroke-width="5"/>` + `<circle cx="120" cy="112" r="40" fill="#e8c35a" stroke="${OL}" stroke-width="4"/>` +
+    toon(P(circ(120, 98, 14) + 'M112 104L106 150H134L128 104Z'), { base: '#2a1e10', shade: '#140e06' }, { sw: 3 }) +
+    [[56, 186], [184, 186], [56, 120], [184, 120]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#f0d070" stroke="${OL}" stroke-width="2.5"/>`).join('') + hl('M54 100Q60 60 100 50Q70 70 64 110Z', 0.35) +
+    toon(P('M70 180H170V196H70Z'), { base: '#f0d070', shade: '#b08a2a' }, { sw: 3 }) + `<text x="120" y="193" font-family="Georgia,serif" font-weight="700" font-size="12" text-anchor="middle" fill="#3b2314">КЛЮЧИ</text>`);
+  const tray = wet => svg(120, 92, toon(P('M6 30Q6 14 22 14H98Q114 14 114 30V64Q114 82 98 82H22Q6 82 6 64Z'), { base: '#d8b04a', shade: '#8a6a1a' }) +
+    `<rect x="16" y="22" width="88" height="48" rx="10" fill="${wet ? '#4a3418' : '#6a5030'}"/>` + line('M22 38Q60 34 98 38M22 54Q60 50 98 54', wet ? '#2c1e0c' : '#4a3418', 3) +
+    [[12, 20], [108, 20], [12, 76], [108, 76]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#f0d070" stroke="${OL}" stroke-width="1.5"/>`).join(''));
+  TH.keyhole.plot = tray(false); TH.keyhole.plot_wet = tray(true);
+  TH.keyhole.lantern = S.lantern.replace(/#4d5362/g, '#c8963a').replace(/#2c303a/g, '#8a5a18');
+  TH.keyhole.sign_farm = signFarm({ base: '#e8c35a', shade: '#a8821e' }, { base: '#8a6a2a', shade: '#5a4214' }, `<rect x="16" y="12" width="96" height="42" rx="6" fill="none" stroke="#8a6420" stroke-width="2"/>`);
+}
+
+// --- Ретро 8-бит: пиксель-арт из квадратов ---
+{
+  const pix = (W, H, k, fn) => { let s = ''; const g = Array.from({ length: H }, (_, y) => Array.from({ length: W }, (_, x) => fn(x, y)));
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let c = g[y][x];
+      if (!c) { const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => (g[y + dy] || [])[x + dx] && (g[y + dy][x + dx]) !== '#000'); if (nb) c = '#101010'; }
+      if (c && c !== '#000') s += `<rect x="${x * k}" y="${y * k}" width="${k}" height="${k}" fill="${c}"/>`;
+    } return svg(W * k, H * k, s); };
+  const rr = seeded(8);
+  TH.retro.grass = pix(16, 16, 8, () => { const v = rr(); return v < .12 ? '#58c858' : v < .24 ? '#208020' : '#30a030'; }).replace(/fill="#101010"/g, 'fill="#30a030"');
+  TH.retro.tree = pix(20, 23, 10, (x, y) => { const d1 = Math.hypot(x - 10, y - 8) < 7.5, d2 = Math.hypot(x - 5, y - 11) < 5, d3 = Math.hypot(x - 15, y - 11) < 5;
+    if (d1 || d2 || d3) return (x + y) % 5 === 0 ? '#80e060' : (x > 11 && y > 9) ? '#207820' : '#38b038';
+    if (x >= 8 && x <= 11 && y >= 14 && y <= 21) return x === 8 ? '#a06030' : '#784018'; return null; });
+  TH.retro.bush = pix(11, 8, 10, (x, y) => (Math.hypot(x - 3, y - 5) < 3.2 || Math.hypot(x - 7, y - 5) < 3.2 || Math.hypot(x - 5, y - 3) < 3) ? ((x + y) % 4 === 0 ? '#80e060' : '#30a030') : null);
+  TH.retro.stone = pix(8, 6, 10, (x, y) => (Math.hypot((x - 3.5) / 1.4, y - 3) < 2.6) ? (x < 3 && y < 3 ? '#e0e0e0' : '#9a9a9a') : null);
+  TH.retro.house = pix(24, 24, 10, (x, y) => {
+    if (y < 10 && Math.abs(x - 12) <= y + 1 && y >= 1) return y % 3 === 0 ? '#a02020' : '#d83030';
+    if (y >= 10 && y <= 22 && x >= 3 && x <= 20) {
+      if (x >= 6 && x <= 9 && y >= 14) return x === 9 && y === 18 ? '#f8d800' : '#784018';
+      if (x >= 13 && x <= 18 && y >= 13 && y <= 17) return (x === 15 || y === 15) ? '#101010' : '#80c8f8';
+      if (y === 11 && x >= 8 && x <= 15) return '#f8f0c0';
+      return (y + (x > 11 ? 1 : 0)) % 4 === 0 ? '#c08040' : '#e0a050';
+    } return null; });
+  const rplot = wet => pix(12, 9, 10, (x, y) => (x >= 1 && x <= 10 && y >= 1 && y <= 7) ? (y === 7 ? (wet ? '#3a2008' : '#5a3418') : (y % 2 === 0 ? (wet ? '#4a2a10' : '#784018') : (wet ? '#603818' : '#a06030'))) : null);
+  TH.retro.plot = rplot(false); TH.retro.plot_wet = rplot(true);
+  TH.retro.lantern = pix(6, 16, 10, (x, y) => (y <= 4 && x >= 1 && x <= 4) ? (y === 0 || y === 4 ? '#303030' : '#f8e860') : (x >= 2 && x <= 3 && y > 4) ? '#505050' : null);
+  TH.retro.sign_farm = pix(16, 12, 8, (x, y) => (y >= 1 && y <= 7 && x >= 1 && x <= 14) ? (y % 3 === 0 ? '#a06030' : '#c08040') : ((x === 4 || x === 11) && y > 7 && y < 12) ? '#784018' : null);
+}
+
+// --- Подземелье хранителя ---
+{
+  const r = seeded(77); let g = `<rect width="128" height="128" fill="#5a5750"/>`;
+  for (const [x, y, w, h] of [[2, 2, 60, 40], [66, 2, 60, 58], [2, 46, 40, 40], [46, 46, 34, 80], [84, 64, 42, 62], [2, 90, 40, 36]])
+    g += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${r() > .5 ? '#6d6a62' : '#63605a'}" stroke="#3a3832" stroke-width="2"/>`;
+  g += line('M20 14L30 24L28 34M90 30L100 38M60 100L66 112', '#3a3832', 1.5) + `<circle cx="104" cy="96" r="3" fill="#4a5a3a" opacity=".6"/><circle cx="24" cy="64" r="4" fill="#4a5a3a" opacity=".5"/>`;
+  TH.dungeon.grass = svg(128, 128, g);
+  TH.dungeon.tree = svg(200, 230, shadow(100, 214, 54, 10, 0.4) + toon(P('M64 214V200H136V214Z') + P('M72 200V60H128V200Z') + P('M58 60V44H142V60Z'), { base: '#8a867c', shade: '#55524a' }) +
+    line('M84 70V190M100 70V190M116 70V190', '#6d6a62', 3) + line('M76 120L88 130', '#3a3832', 2) + `<path d="M128 70Q150 80 146 110" fill="none" stroke="#c8c8c8" stroke-width="1" opacity=".7"/>` + hl('M76 64H86V196H76Z', 0.15));
+  TH.dungeon.tree_2 = svg(200, 230, shadow(100, 214, 48, 9, 0.4) + toon(P('M62 210Q56 150 62 96Q100 84 138 96Q144 150 138 210Q100 222 62 210Z'), PAL.woodDark) +
+    line('M60 120Q100 130 140 120M58 180Q100 190 142 180', OL, 6) + line('M60 120Q100 130 140 120M58 180Q100 190 142 180', '#6d6a62', 3) + `<ellipse cx="100" cy="96" rx="38" ry="10" fill="#8a5a2a" stroke="${OL}" stroke-width="4"/>`);
+  TH.dungeon.tree_3 = svg(200, 230, shadow(100, 214, 58, 10, 0.4) + toon(P('M44 214V110H156V214Z'), PAL.wood) + line('M44 140H156M44 178H156M80 110V214M120 110V214', '#8a5a2a', 4) +
+    toon(P('M40 110L60 80H140L160 110Z'), PAL.woodDark, { sw: 5 }));
+  TH.dungeon.bush = svg(110, 84, shadow(55, 74, 40, 7) + `<g stroke="#e8e8e8" stroke-width="1.2" fill="none" opacity=".85"><path d="M10 10L60 60M10 60L60 10M35 5V65M5 35H65"/><path d="M20 20Q35 28 50 20Q42 35 50 50Q35 42 20 50Q28 35 20 20Z"/><path d="M27 27Q35 31 43 27Q39 35 43 43Q35 39 27 43Q31 35 27 27Z"/></g>` +
+    [[70, 60, '#c8b8a0'], [86, 66, '#a89880']].map(([x, y, c]) => toon(P(`M${x - 8} ${y}Q${x} ${y - 14} ${x + 8} ${y}Z`) + P(`M${x - 2} ${y}H${x + 2}V${y + 10}H${x - 2}Z`), { base: c, shade: '#6a5a48' }, { sw: 3 })).join(''));
+  TH.dungeon.stone = svg(80, 56, shadow(40, 48, 32, 6) + toon(P('M8 46L16 28L30 32L36 18L52 24L64 20L72 46Z'), { base: '#7d7a72', shade: '#4d4a44' }));
+  TH.dungeon.house = svg(240, 240, shadow(120, 220, 104, 14, 0.4) + toon(P('M30 214V96L120 36L210 96V214Z'), { base: '#7d7a72', shade: '#4d4a44' }) +
+    Array.from({ length: 6 }, (_, j) => line(`M34 ${112 + j * 18}H206`, '#55524a', 2)).join('') + Array.from({ length: 12 }, (_, i) => line(`M${40 + i * 15 + ((i % 2) * 6)} ${112 + (i % 6) * 18}V${130 + (i % 6) * 18}`, '#55524a', 2)).join('') +
+    toon(P('M90 214V150Q90 120 120 120Q150 120 150 150V214Z'), PAL.woodDark) + line('M100 150V212M110 140V212M120 136V212M130 140V212M140 150V212', '#7a4a1e', 2) +
+    toon(P('M168 130H176V160H168Z'), PAL.woodDark, { sw: 3 }) + `<path d="M172 128Q162 116 172 100Q182 116 172 128Z" fill="#ffb030" stroke="${OL}" stroke-width="2.5"/><path d="M172 124Q167 116 172 108Q177 116 172 124Z" fill="#fff0a0"/>` +
+    toon(P('M80 98H160V114H80Z'), { base: '#a8a49a', shade: '#6d6a62' }, { sw: 3 }) + `<text x="120" y="111" font-family="Georgia,serif" font-weight="700" font-size="12" text-anchor="middle" fill="#2a2620">КЛЮЧИ</text>`);
+  const tub = wet => svg(120, 92, toon(P('M8 30L18 14H102L112 30V70Q112 84 98 84H22Q8 84 8 70Z'), { base: '#8a867c', shade: '#55524a' }) +
+    `<rect x="18" y="22" width="84" height="44" rx="6" fill="${wet ? '#33281c' : '#4a3a2c'}"/>` + line('M24 36Q60 32 96 36M24 52Q60 48 96 52', wet ? '#1e170f' : '#2f241a', 3) + line('M14 74H106M60 66V84', '#55524a', 2));
+  TH.dungeon.plot = tub(false); TH.dungeon.plot_wet = tub(true);
+  TH.dungeon.lantern = svg(64, 160, shadow(32, 152, 16, 5) + toon(P('M28 50H36V152H28Z'), PAL.woodDark, { sw: 4 }) + toon(P('M22 44H42L38 54H26Z'), { base: '#6d6a62', shade: '#3a3832' }, { sw: 3 }) +
+    `<path d="M32 44Q18 26 32 4Q46 26 32 44Z" fill="#ff9a20" stroke="${OL}" stroke-width="3"/><path d="M32 40Q24 28 32 14Q40 28 32 40Z" fill="#fff0a0"/>`);
+  TH.dungeon.sign_farm = signFarm({ base: '#9a968c', shade: '#5d5a52' }, { base: '#6d6a62', shade: '#3a3832' }, line('M20 20L30 26M96 48L104 40', '#55524a', 1.5));
+}
+// превью тем (карточки магазина и донат): плитка земли + характерный предмет
+const nest = (s, x, y, w, h) => s.replace(/^<svg ([^>]*?)width="\d+" height="\d+"/, `<svg $1x="${x}" y="${y}" width="${w}" height="${h}"`);
+for (const id of Object.keys(TH)) {
+  const t = { ...TH[id] }, grass = t.grass || S.grass, tree = t.tree || S.tree, house = t.house || S.house;
+  S['theme_' + id] = svg(128, 128, `<clipPath id="tc"><rect x="4" y="4" width="120" height="120" rx="22"/></clipPath><g clip-path="url(#tc)">` + nest(grass, 4, 4, 120, 120) +
+    nest(house, 8, 20, 78, 78) + nest(tree, 66, 34, 64, 74) + nest(t.plot || S.plot, 30, 88, 54, 41) + `</g><rect x="4" y="4" width="120" height="120" rx="22" fill="none" stroke="${OL}" stroke-width="6"/>`);
+}
+
 for (const [name, content] of Object.entries(S)) {
   if (fs.existsSync(path.join(OUT, name + '.png'))) continue;
   fs.writeFileSync(path.join(OUT, name + '.svg'), content);
   n++;
 }
 console.log(`Спрайтов записано: ${n} → ${OUT}`);
+// ассеты тем — в public/assets/themes/<id>/ (PNG с тем же именем важнее, его не трогаем)
+let tn = 0;
+for (const [id, set] of Object.entries(TH)) {
+  const dir = path.join(__dirname, '..', 'public', 'assets', 'themes', id);
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [name, content] of Object.entries(set)) { if (fs.existsSync(path.join(dir, name + '.png'))) continue; fs.writeFileSync(path.join(dir, name + '.svg'), content); tn++; }
+}
+console.log(`Ассетов тем записано: ${tn}`);
 module.exports = S;

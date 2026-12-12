@@ -23,9 +23,11 @@ const seedSpr = id => 'seed_' + id;
 // «элемент грядки» для DOM-эффектов — якорь в слое поверх канваса
 const plotEl = idx => { const p = plotByIdx(idx); return p ? Eng.anchor(p.x, p.y) : Eng.anchor(6, 6); };
 function syncScene(keepHero = true) {
+  // гости видят ферму в теме хозяина; на своей ферме — примеряемая или применённая тема
   const f = G.mode === 'visit'
-    ? { plots: G.visit.plots, decor: G.visit.decor, parcels: G.visit.owner.parcels, zones: G.visit.owner.zones, lying: G.visit.lying }
-    : { plots: G.plots, decor: G.decor, parcels: G.me.parcels, zones: G.me.zones, lying: G.lying };
+    ? { plots: G.visit.plots, decor: G.visit.decor, parcels: G.visit.owner.parcels, zones: G.visit.owner.zones, lying: G.visit.lying, sign: G.visit.owner.sign, theme: G.visit.owner.theme }
+    : { plots: G.plots, decor: G.decor, parcels: G.me.parcels, zones: G.me.zones, lying: G.lying, sign: G.me.sign, theme: G.tryTheme || G.me.theme };
+  Eng.setTheme(f.theme || 'village');
   Eng.setFarm({ ...f, extra: Extra.list() }, { keepHero });
   updateMarks();
 }
@@ -101,7 +103,9 @@ const plotTask = (p, kind, icon, run) => ({ key: kind + ':' + p.idx, cells: [[p.
 // =====================================================================
 //  ТАПЫ ПО СЦЕНЕ
 // =====================================================================
+Eng.onStep = type => Sound.play('step', { type });
 const ObjectActions = {
+  sign: () => openSign(),
   journal: () => openJournal(),
   quests: () => (window.openQuests ? openQuests() : toast('Дед Кузьмич пока занят — заходи позже', { icon: 'npc_oldman' })),
   workshop: () => (window.openWorkshop ? openWorkshop() : toast('Мастерская скоро откроется', { icon: 'anvil' })),
@@ -119,6 +123,7 @@ Eng.onTap = hit => {
   if (hit.type === 'object') {
     const o = hit.obj;
     if (o.id === 'house') return G.mode === 'home' ? openCollection() : toast('Будка ключника соседа');
+    if (o.action === 'sign') return openSign();
     if (o.action && G.mode === 'home') return enqueue({ key: 'obj:' + o.id, cells: Eng.footprint({ w: o.w, h: o.h }, o.x, o.y, 0), icon: o.sprite, run: () => ObjectActions[o.action]() });
     if (o.action) return toast('Это хозяйство соседа');
   }

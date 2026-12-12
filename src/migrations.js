@@ -17,6 +17,7 @@ require('./migrations/v3-rate')(add);
 require('./migrations/v4-map')(add);
 require('./migrations/v5-mechanics')(add);
 require('./migrations/v6-lying')(add);
+require('./migrations/v7-themes')(add);
 
 async function tableExists(q, name) {
   const r = await q(`SELECT 1 FROM information_schema.tables WHERE table_name=$1`, [name]);

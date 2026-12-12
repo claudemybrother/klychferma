@@ -23,6 +23,7 @@ async function eligibility(q, p, d) {
   if (e.plot && p.plots_paid >= C.BALANCE.maxPaidPlots) return 'Платных грядок уже максимум';
   if (e.trinket && JSON.parse(p.trinkets || '[]').includes(e.trinket)) return 'Этот брелок у тебя уже есть';
   if (e.costume && G.jsonList(p.costumes).includes(e.costume)) return 'Этот костюм у тебя уже есть';
+  if (e.theme && G.jsonList(p.themes).includes(e.theme)) return 'Эта тема у тебя уже есть';
   if (e.grease) {
     if (p.grease_day === G.dayNum()) return 'Смазку можно брать раз в сутки';
     const plots = await G.farmView(q, p);
@@ -53,6 +54,7 @@ async function applyEffect(q, p, d) {
   if (e.fert) { await G.invAdd(q, p.id, 'fert', e.fert); out.fert = e.fert; }
   if (e.decor) { await G.invAdd(q, p.id, 'decor:' + e.decor, 1); out.decor = e.decor; }
   if (e.costume) { const cs = G.jsonList(p.costumes); if (!cs.includes(e.costume)) cs.push(e.costume); p.costumes = JSON.stringify(cs); p.costume = e.costume; out.costume = e.costume; }
+  if (e.theme) { const th = G.jsonList(p.themes); if (!th.includes(e.theme)) th.push(e.theme); p.themes = JSON.stringify(th); p.theme = e.theme; out.theme = e.theme; }
   if (e.grease) { out.ripened = await G.ripenAll(q, p); p.grease_day = G.dayNum(); }
   return out;
 }

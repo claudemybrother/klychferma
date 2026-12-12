@@ -6,6 +6,7 @@ const { KEYS, RARITY, RARITY_ORDER, RATE } = require('./keys');
 const { SEEDS, MODS, FERTILIZER } = require('./seeds');
 const MAP = require('./map');
 const { DECOR, DECOR_BY_ID } = require('./decor');
+const { THEMES, THEME_BY_ID, FARM_SIGN_MAX } = require('./themes');
 const KEY_BY_ID = Object.fromEntries(KEYS.map(k => [k.id, k]));
 const SEED_BY_ID = Object.fromEntries(SEEDS.map(s => [s.id, s]));
 
@@ -57,6 +58,10 @@ const DONATE = [
   { id: 'decor_gold', price: 5, title: 'Золотой ключ на постаменте', icon: 'decor_gold_statue', desc: 'Эксклюзив, светится ночью.', effect: { decor: 'gold_statue' } },
   { id: 'decor_fountain', price: 7, title: 'Фонтан «Ключ-родник»', icon: 'decor_fountain', desc: 'Эксклюзивный фонтан 2×2.', effect: { decor: 'fountain' } },
   { id: 'costume_royal', price: 5, title: 'Костюм «Королевский ключник»', icon: 'hero_royal_d0', desc: 'Золотой фартук и фиолетовая рубаха. Видят соседи.', effect: { costume: 'royal' }, once: true },
+  // темы ферм за голоса (за монеты — в src/config/themes.js)
+  { id: 'theme_dungeon', price: 5,  title: 'Тема «Подземелье хранителя»', icon: 'theme_dungeon', desc: 'Каменный пол, факелы, паутина. Чистая красота, без бонусов.', effect: { theme: 'dungeon' }, once: true },
+  { id: 'theme_retro', price: 10,   title: 'Тема «Ретро 8-бит»',          icon: 'theme_retro',   desc: 'Пиксели, чиптюн и ограниченная палитра.', effect: { theme: 'retro' }, once: true },
+  { id: 'theme_keyhole', price: 13, title: 'Тема «Внутри замочной скважины»', icon: 'theme_keyhole', desc: 'Шестерёнки, штифты, пружины и тихое тиканье механизма.', effect: { theme: 'keyhole' }, once: true },
   { id: 'costume_night', price: 8, title: 'Костюм «Ночной сторож»', icon: 'hero_night_d0', desc: 'Тёмно-синий с золотой кепкой — для любителей ночных семян.', effect: { costume: 'night' }, once: true },
 ];
 const DONATE_BY_ID = Object.fromEntries(DONATE.map(d => [d.id, d]));
@@ -81,4 +86,4 @@ const MIGRATE_V2_SEEDS = {
   treble: ['shiny', 2], spring: ['night', 2], crypto: ['mystery', 2], ege: ['mystery', 3], golden: ['mystery', 5], money: ['mystery', 8],
 };
 
-module.exports = { MAP, DECOR, DECOR_BY_ID, RATE, SEEDS, SEED_BY_ID, MODS, FERTILIZER, RARITY_ORDER, MIGRATE_V2_SEEDS, KEYS, KEY_BY_ID, RARITY, LEVEL_STEPS, levelStep, BALANCE, DONATE, DONATE_BY_ID, SFX, FUTURE };
+module.exports = { THEMES, THEME_BY_ID, FARM_SIGN_MAX, MAP, DECOR, DECOR_BY_ID, RATE, SEEDS, SEED_BY_ID, MODS, FERTILIZER, RARITY_ORDER, MIGRATE_V2_SEEDS, KEYS, KEY_BY_ID, RARITY, LEVEL_STEPS, levelStep, BALANCE, DONATE, DONATE_BY_ID, SFX, FUTURE };

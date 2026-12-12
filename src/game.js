@@ -212,7 +212,7 @@ function titleOf(p, now = Date.now()) {
 }
 function publicPlayer(p, now = Date.now()) {
   const title = titleOf(p, now);
-  return { id: p.id, name: p.name, av: p.av, level: p.level, frame: !!title, title, trinkets: trinketsOf(p) };
+  return { id: p.id, name: p.name, av: p.av, level: p.level, frame: !!title, title, trinkets: trinketsOf(p), sign: p.farm_sign || '', theme: p.theme || 'village' };
 }
 function nextParcelInfo(p) {
   const owned = jsonList(p.parcels), g = MAP.GARDEN;
@@ -225,7 +225,7 @@ async function meView(q, p, now = Date.now()) {
   return {
     ...publicPlayer(p, now), kid: p.kid, coins: p.coins, xp: p.xp, levelStart: li.start, levelNext: li.next,
     plots: Number((await q('SELECT COUNT(*) AS n FROM plots WHERE player_id=$1', [p.id])).rows[0].n), plotLimit: plotLimit(p), plotsPaid: p.plots_paid,
-    parcels: jsonList(p.parcels), nextParcel: nextParcelInfo(p), zones: openZones(p), zonesBought: jsonList(p.zones), costume: p.costume || 'default', costumes: jsonList(p.costumes),
+    parcels: jsonList(p.parcels), nextParcel: nextParcelInfo(p), zones: openZones(p), zonesBought: jsonList(p.zones), costume: p.costume || 'default', costumes: jsonList(p.costumes), themes: jsonList(p.themes),
     frameUntil: p.frame_until, tutorial: p.tutorial, greaseToday: p.grease_day === dayNum(now),
     unread: Number(unread.rows[0].n), rateRaise: p.rate_raise, pity: p.pity, pityMax: MODS.pity, nightNow: isNightAt(p.tz, now),
   };
@@ -485,6 +485,29 @@ async function moveDecor(q, p, id, x, y, rot) {
   await q('UPDATE decor SET x=$2, y=$3, rot=$4 WHERE id=$1', [int(id), x, y, rot]);
   return { id: int(id) };
 }
+// ---------- темы и табличка (этап 1) ----------
+async function buyTheme(q, p, id) {
+  const t = C.THEME_BY_ID[id]; if (!t) fail('Нет такой темы');
+  if (jsonList(p.themes).includes(t.id)) fail('Эта тема уже твоя');
+  if (!t.price || t.donate) fail('Эта тема продаётся за голоса');
+  if (p.coins < t.price.coins) fail('Не хватает монет');
+  p.coins -= t.price.coins;
+  const th = jsonList(p.themes); th.push(t.id); p.themes = JSON.stringify(th);
+  return { theme: t.id, cost: t.price.coins };
+}
+async function applyTheme(q, p, id) {
+  if (!C.THEME_BY_ID[id]) fail('Нет такой темы');
+  if (!jsonList(p.themes).includes(id) && id !== 'village') fail('Сначала купи тему');
+  p.theme = id;
+  return { theme: id };
+}
+// Табличка: хранится как есть (без фильтра), только убираем управляющие символы и режем по длине.
+// Выводится везде только как текст (textContent / fillText), поэтому HTML в ней не исполнится.
+async function setSign(q, p, text) {
+  const clean = Array.from(String(text ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').trim()).slice(0, C.FARM_SIGN_MAX).join('');
+  p.farm_sign = clean;
+  return { sign: clean };
+}
 async function setCostume(q, p, id) {
   if (!jsonList(p.costumes).includes(String(id))) fail('Этого костюма у тебя нет');
   p.costume = String(id);
@@ -517,7 +540,7 @@ const logEvent = (q, owner, actor, type, data) => q('INSERT INTO events(owner,ac
 const toPlayer = r => r && ({
   ...r, id: Number(r.id), coins: Number(r.coins), xp: Number(r.xp), level: Number(r.level), plots_free: Number(r.plots_free), plots_paid: Number(r.plots_paid),
   tutorial: Number(r.tutorial), plants: Number(r.plants), harvests: Number(r.harvests), frame_until: Number(r.frame_until), grease_day: Number(r.grease_day),
-  created: Number(r.created), seen: Number(r.seen), pity: Number(r.pity || 0), tz: Number(r.tz ?? 180), rate_raise: Number(r.rate_raise || 0), parcels: r.parcels || '[0,1]', zones: r.zones || '[]', costume: r.costume || 'default',
+  created: Number(r.created), seen: Number(r.seen), pity: Number(r.pity || 0), tz: Number(r.tz ?? 180), rate_raise: Number(r.rate_raise || 0), theme: r.theme || 'village', themes: r.themes || '["village"]', farm_sign: r.farm_sign || '', parcels: r.parcels || '[0,1]', zones: r.zones || '[]', costume: r.costume || 'default',
   gnome_until: Number(r.gnome_until || 0), gnome_last: Number(r.gnome_last || 0), dig_at: Number(r.dig_at || 0), chest_at: Number(r.chest_at || 0), login_day: Number(r.login_day || 0), streak: Number(r.streak || 0), costumes: r.costumes || '["default"]',
 });
 async function getPlayer(q, id) {
@@ -526,8 +549,8 @@ async function getPlayer(q, id) {
 }
 async function savePlayer(q, p) {
   await q(`UPDATE players SET name=$2, av=$3, coins=$4, xp=$5, level=$6, plots_free=$7, plots_paid=$8, tutorial=$9, plants=$10, harvests=$11,
-           frame_until=$12, trinkets=$13, grease_day=$14, seen=$15, pity=$16, tz=$17, rate_raise=$18, parcels=$19, zones=$20, costume=$21, gnome_until=$22, gnome_last=$23, dig_at=$24, chest_at=$25, login_day=$26, streak=$27, costumes=$28 WHERE id=$1`,
-    [p.id, p.name, p.av, p.coins, p.xp, p.level, p.plots_free, p.plots_paid, p.tutorial, p.plants, p.harvests, p.frame_until, p.trinkets, p.grease_day, p.seen, p.pity, p.tz, p.rate_raise, p.parcels, p.zones, p.costume, p.gnome_until, p.gnome_last, p.dig_at, p.chest_at, p.login_day, p.streak, p.costumes]);
+           frame_until=$12, trinkets=$13, grease_day=$14, seen=$15, pity=$16, tz=$17, rate_raise=$18, parcels=$19, zones=$20, costume=$21, gnome_until=$22, gnome_last=$23, dig_at=$24, chest_at=$25, login_day=$26, streak=$27, costumes=$28, theme=$29, themes=$30, farm_sign=$31 WHERE id=$1`,
+    [p.id, p.name, p.av, p.coins, p.xp, p.level, p.plots_free, p.plots_paid, p.tutorial, p.plants, p.harvests, p.frame_until, p.trinkets, p.grease_day, p.seen, p.pity, p.tz, p.rate_raise, p.parcels, p.zones, p.costume, p.gnome_until, p.gnome_last, p.dig_at, p.chest_at, p.login_day, p.streak, p.costumes, p.theme, p.themes, p.farm_sign]);
 }
 
 async function visitLimits(q, me, targetId) {
@@ -681,7 +704,7 @@ async function ripenAll(q, p, shiftMs = 0) {
 
 module.exports = {
   GameError, fail, dayNum, levelInfo, addXp, invAdd, invGet, plotLimit, openZones, inOpenZone, jsonList, freeLawnTile, occupancy, decorOf,
-  placePlot, buyParcel, unlockZone, buyDecor, placeDecor, moveDecor, storeDecor, setCostume, settleFarm, farmView, fullState, meView, publicPlayer,
+  placePlot, buyParcel, unlockZone, buyDecor, placeDecor, moveDecor, storeDecor, setCostume, buyTheme, applyTheme, setSign, settleFarm, farmView, fullState, meView, publicPlayer,
   plant, water, fertilize, harvest, sell, buySeed, buyItem, pickup, farmOf, visitWater, visitSteal, visitToss, visitRaise, journal, top, neighbors, setTutorial,
   getPlayer, savePlayer, toPlayer, loadPlots, savePlot, ripeAt, plotState, ripenAll, resolve, rarityWeights, isNightAt, remaining, harvestAt: (...a) => harvestOne(...a),
 };

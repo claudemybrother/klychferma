@@ -27,8 +27,18 @@ const Eng = (() => {
 
   // ---------- спрайты ----------
   function loadImages(names) { for (const n of names) { const i = new Image(); i.src = spr(n); IM[n] = i; } }
-  const bucketOf = s => { for (const b of [0.5, 0.75, 1, 1.5, 2, 3]) if (s <= b) return b; return 3; };
+  // ТЕМА: спрайт с тем же именем из assets/themes/<id>/ подменяет обычный
+  let TH = null, THA = {};
+  const R = name => THA[name] ? 'th/' + TH.id + '/' + name : name;
+  function loadTheme(id) {
+    TH = (CFG.themes || []).find(t => t.id === id) || (CFG.themes || [])[0] || null;
+    THA = TH ? (CFG.themeAssets || {})[TH.id] || {} : {};
+    for (const [n, file] of Object.entries(THA)) { const k = 'th/' + TH.id + '/' + n; if (!IM[k]) { const i = new Image(); i.onload = () => { cache.clear(); chunks = new Map(); }; i.src = 'assets/themes/' + TH.id + '/' + file; IM[k] = i; } }
+  }
+  const pixel = () => !!(TH && TH.pixel);
+  const bucketOf = s => { if (pixel()) return 0.38; for (const b of [0.5, 0.75, 1, 1.5, 2, 3]) if (s <= b) return b; return 3; };
   function bmp(name, w, h) {
+    name = R(name);
     const im = IM[name]; if (!im || !im.complete || !im.naturalWidth) return null;
     const s = bucketOf(cam.z * DPR), key = name + '|' + w + '|' + h + '|' + s;
     let c = cache.get(key);
@@ -40,7 +50,7 @@ const Eng = (() => {
     }
     return c;
   }
-  const aspect = name => { const im = IM[name]; return im && im.naturalWidth ? im.naturalHeight / im.naturalWidth : 1; };
+  const aspect = name => { const im = IM[R(name)]; return im && im.naturalWidth ? im.naturalHeight / im.naturalWidth : 1; };
   function draw(name, x, y, w, h, flip) {     // x,y — левый верх в мировых координатах
     const b = bmp(name, w, h); if (!b) return;
     if (flip) { ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(b, 0, 0, w, h); ctx.restore(); }
@@ -115,23 +125,24 @@ const Eng = (() => {
     const c = document.createElement('canvas'); c.width = c.height = Math.ceil(CH * T * b);
     const g = c.getContext('2d'); g.scale(b, b);
     const x0 = cx * CH, y0 = cy * CH;
-    const grass = IM.grass;
+    const grass = IM[R('grass')] || IM.grass, GR = (TH && TH.ground) || {};
+    if (pixel()) g.imageSmoothingEnabled = false;
     // трава
     for (let y = 0; y < CH * T; y += 128) for (let x = 0; x < CH * T; x += 128) if (grass.complete) g.drawImage(grass, x, y, 128, 128);
     for (let ty = y0; ty < y0 + CH; ty++) for (let tx = x0; tx < x0 + CH; tx++) {
       const t = tile(tx, ty), px = (tx - x0) * T, py = (ty - y0) * T;
       if (t === '.' && rnd(tx, ty) < 0.18) { g.fillStyle = rnd(tx, ty, 2) < .5 ? 'rgba(80,150,50,.25)' : 'rgba(170,220,110,.25)'; g.beginPath(); g.ellipse(px + 32, py + 32, 22 + rnd(tx, ty, 3) * 14, 12, 0, 0, 7); g.fill(); }
       if (t === '=') {
-        g.fillStyle = '#e9c98c'; g.fillRect(px, py, T, T);
-        g.strokeStyle = '#c9a062'; g.lineWidth = 4;
+        g.fillStyle = GR.path || '#e9c98c'; g.fillRect(px, py, T, T);
+        g.strokeStyle = GR.pathEdge || '#c9a062'; g.lineWidth = 4;
         const edge = (nx, ny, x1, y1, x2, y2) => { if (tile(nx, ny) !== '=') { g.beginPath(); g.moveTo(px + x1, py + y1); g.lineTo(px + x2, py + y2); g.stroke(); } };
         edge(tx, ty - 1, 0, 2, T, 2); edge(tx, ty + 1, 0, T - 2, T, T - 2); edge(tx - 1, ty, 2, 0, 2, T); edge(tx + 1, ty, T - 2, 0, T - 2, T);
         for (let i = 0; i < 3; i++) { const r = 2 + rnd(tx, ty, i) * 3; g.fillStyle = '#c9a062'; g.beginPath(); g.ellipse(px + 8 + rnd(tx, ty, i + 5) * 48, py + 8 + rnd(tx, ty, i + 9) * 48, r, r * .7, 0, 0, 7); g.fill(); }
       }
       if (t === '~') {
-        g.fillStyle = '#56b4e8'; g.fillRect(px, py, T, T);
+        g.fillStyle = GR.water || '#56b4e8'; g.fillRect(px, py, T, T);
         g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(px + 10 + rnd(tx, ty) * 20, py + 20 + rnd(tx, ty, 2) * 24, 18, 3);
-        g.fillStyle = '#e9d6a0';
+        g.fillStyle = GR.shore || '#e9d6a0';
         if (tile(tx, ty - 1) !== '~') g.fillRect(px, py, T, 8);
         if (tile(tx, ty + 1) !== '~') g.fillRect(px, py + T - 8, T, 8);
         if (tile(tx - 1, ty) !== '~') g.fillRect(px, py, 8, T);
@@ -140,12 +151,12 @@ const Eng = (() => {
       if (t === 'p') {
         const pid = parcelAt(tx, ty), owned = farm.parcels.includes(pid);
         if (owned) {
-          g.fillStyle = '#9c6a3c'; g.fillRect(px, py, T, T);
-          g.strokeStyle = '#7a4a22'; g.lineWidth = 3;
+          g.fillStyle = GR.soil || '#9c6a3c'; g.fillRect(px, py, T, T);
+          g.strokeStyle = GR.furrow || '#7a4a22'; g.lineWidth = 3;
           for (const yy of [16, 34, 52]) { g.beginPath(); g.moveTo(px + 4, py + yy); g.quadraticCurveTo(px + 32, py + yy - 4, px + 60, py + yy); g.stroke(); }
           g.strokeStyle = 'rgba(255,220,170,.25)'; g.lineWidth = 2;
           for (const yy of [12, 30, 48]) { g.beginPath(); g.moveTo(px + 6, py + yy); g.quadraticCurveTo(px + 32, py + yy - 4, px + 58, py + yy); g.stroke(); }
-          g.strokeStyle = '#5f3a1b'; g.lineWidth = 4;
+          g.strokeStyle = GR.soilEdge || '#5f3a1b'; g.lineWidth = 4;
           const edge = (nx, ny, x1, y1, x2, y2) => { if (!(tile(nx, ny) === 'p' && farm.parcels.includes(parcelAt(nx, ny)))) { g.beginPath(); g.moveTo(px + x1, py + y1); g.lineTo(px + x2, py + y2); g.stroke(); } };
           edge(tx, ty - 1, 0, 2, T, 2); edge(tx, ty + 1, 0, T - 2, T, T - 2); edge(tx - 1, ty, 2, 0, 2, T); edge(tx + 1, ty, T - 2, 0, T - 2, T);
         } else {
@@ -172,7 +183,7 @@ const Eng = (() => {
     nature = [];
     for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) {
       const t = M.rows[y][x];
-      if (t === 'T') { const w = 92 + rnd(x, y) * 24; nature.push({ s: 'tree', x: x * T + T / 2 - w / 2, y: (y + 1) * T - w * aspect('tree') + 8, w, h: w * aspect('tree'), z: (y + 1) * T, flip: rnd(x, y, 4) < .5 }); }
+      if (t === 'T') { const vars = ['tree', 'tree_2', 'tree_3'].filter((v, i) => !i || THA[v]), sv = vars[Math.floor(rnd(x, y, 9) * vars.length)], w = 92 + rnd(x, y) * 24; nature.push({ s: sv, x: x * T + T / 2 - w / 2, y: (y + 1) * T - w * aspect(sv) + 8, w, h: w * aspect(sv), z: (y + 1) * T, flip: rnd(x, y, 4) < .5 }); }
       if (t === 'R') nature.push({ s: 'stone', x: x * T + 4, y: y * T + 18, w: 56, h: 39, z: (y + 1) * T });
       if (t === 'B') nature.push({ s: rnd(x, y) < .4 ? 'bush_flower' : 'bush', x: x * T - 4, y: y * T + 6, w: 72, h: 55, z: (y + 1) * T });
     }
@@ -220,7 +231,8 @@ const Eng = (() => {
       else { hero.x += dx / d * st; hero.y += dy / d * st; }
       setDir(dx, dy); hero.moving = true;
     }
-    if (hero.moving) hero.t += dt;
+    if (hero.moving) { hero.t += dt; hero.stepT = (hero.stepT || 0) + dt; if (hero.stepT > .3) { hero.stepT = 0; api.onStep && api.onStep(TH ? TH.step : 'soft'); } }
+    stepParticles(dt);
     if (hero.work > 0) hero.work = Math.max(0, hero.work - dt);
     // камера мягко следует
     if (!cam.manual) { const k = 1 - Math.pow(0.002, dt); cam.x += (hero.x - cam.x) * k; cam.y += (hero.y - 30 - cam.y) * k; }
@@ -230,7 +242,8 @@ const Eng = (() => {
 
   function render(t) {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.fillStyle = '#5a9a3a'; ctx.fillRect(0, 0, VW, VH);
+    ctx.imageSmoothingEnabled = !pixel();
+    ctx.fillStyle = (TH && TH.ground && TH.ground.bg) || '#5a9a3a'; ctx.fillRect(0, 0, VW, VH);
     const z = cam.z, tl = s2w(0, 0), br = s2w(VW, VH);
     ctx.setTransform(z * DPR, 0, 0, z * DPR, (VW / 2 - cam.x * z) * DPR, (VH / 2 - cam.y * z) * DPR);
     // земля
@@ -253,6 +266,7 @@ const Eng = (() => {
     for (const o of M.objects) {
       const w = o.w * T + 16, h = w * aspect(o.sprite), x = o.x * T - 8, y = (o.y + o.h) * T - h + 6;
       if (vis(x, y, w, h)) list.push({ s: o.sprite, x, y, w, h, z: (o.y + o.h) * T, hit: { type: 'object', obj: o }, obj: o });
+      if (o.id === 'farmsign' && farm.sign && vis(x, y, w, h)) UI.push(() => signText(farm.sign, x, y, w, h));
     }
     for (const d of farm.decor) {
       const it = decorItem(d.item); if (!it) continue;
@@ -280,7 +294,9 @@ const Eng = (() => {
     }
     drawFog(t, tl, br);
     drawGhost();
+    drawParticles(false);
     drawNight(t);
+    drawParticles(true);
     // слой подписей — поверх всего, включая ночь (читается на любой теме и в темноте)
     ctx.setTransform(z * DPR, 0, 0, z * DPR, (VW / 2 - cam.x * z) * DPR, (VH / 2 - cam.y * z) * DPR);
     for (const f of UI) f();
@@ -330,6 +346,38 @@ const Eng = (() => {
   const FONT = '"Comic Sans MS", "Comic Sans", "Chalkboard SE", "Comic Neue", Nunito, cursive';
   const txt = (s, x, y, col = '#fff', lw = 4) => { ctx.lineWidth = lw; ctx.strokeStyle = '#3b2314'; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); ctx.fillStyle = col; ctx.fillText(s, x, y); };
   const hhmm = h => String(Math.floor(h) % 24).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0');
+// Название фермы на табличке: только fillText (никакого HTML) — текст хозяина не может выполнить код у гостей.
+  // Доска — верхние 60% спрайта; длинное название переносится на 2 строки и ужимается.
+  function signText(text, x, y, w, h) {
+    const st = (TH && TH.sign) || {}, bx = x + w * 0.1, bw = w * 0.8, cy = y + h * 0.34;
+    const family = st.font === 'serif' ? 'Georgia, "Times New Roman", serif' : st.font === 'stencil' ? '"Arial Black", Impact, sans-serif' : FONT;
+    const words = String(text).split(' '); let lines = [String(text)];
+    ctx.font = 'bold 14px ' + family;
+    if (ctx.measureText(text).width > bw && words.length > 1) {      // перенос по словам на 2 строки
+      let best = [text, ''], diff = Infinity;
+      for (let i = 1; i < words.length; i++) { const a = words.slice(0, i).join(' '), b = words.slice(i).join(' '), d = Math.abs(ctx.measureText(a).width - ctx.measureText(b).width); if (d < diff) { diff = d; best = [a, b]; } }
+      lines = best;
+    }
+    let size = lines.length > 1 ? 13 : 15;
+    ctx.font = `bold ${size}px ${family}`;
+    while (size > 7 && Math.max(...lines.map(l => ctx.measureText(l).width)) > bw) { size--; ctx.font = `bold ${size}px ${family}`; }
+    if (st.font === 'pixel') {
+      // пиксельный шрифт: пишем мелко в маленький холст и растягиваем без сглаживания
+      const k = 3, c = document.createElement('canvas'), g = c.getContext('2d');
+      c.width = Math.ceil(bw / k); c.height = Math.ceil((size * 1.3 * lines.length + 4) / k);
+      g.font = `bold ${Math.max(5, Math.round(size / k))}px monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = st.color || '#fff';
+      lines.forEach((l, i) => g.fillText(l, c.width / 2, (i + .5) * c.height / lines.length));
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(c, bx, cy - c.height * k / 2, c.width * k, c.height * k); ctx.imageSmoothingEnabled = !pixel();
+      return;
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    lines.forEach((l, i) => {
+      const yy = cy + (i - (lines.length - 1) / 2) * size * 1.15;
+      if (st.color === '#3b2314') { ctx.fillStyle = st.color; ctx.fillText(l, x + w / 2, yy); }
+      else txt(l, x + w / 2, yy, st.color || '#fff', 3);
+    });
+    ctx.textBaseline = 'alphabetic';
+  }
   function plotOverlay(p, cx, by, ph) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if (api.selPlot === p.idx) { ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 4; roundRect(p.x * T + 1, p.y * T + 8, T - 2, T - 10, 12); ctx.stroke(); }
@@ -396,27 +444,62 @@ const Eng = (() => {
     if (g.sprite) draw(g.sprite, g.x, g.y, g.w, g.h, g.flip);
     ctx.restore();
   }
-  function drawNight(t) {
-    if (tod === 'day') return;
+  // Частицы в воздухе по теме (экранные координаты, лимит из конфига темы)
+  const parts = [];
+  function stepParticles(dt) {
+    const P = (TH && TH.particles) || { type: 'none', max: 0 }, max = REDUCED ? Math.ceil((P.max || 0) / 3) : (P.max || 0);
+    while (parts.length < max && Math.random() < .3) parts.push(newPart(P.type, true));
+    if (parts.length > max) parts.length = max;
+    for (const q of parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.r += q.vr * dt; q.age += dt;
+      if (q.y > VH + 20 || q.y < -30 || q.x < -30 || q.x > VW + 30 || q.age > q.life) Object.assign(q, newPart(q.type, false)); }
+  }
+  function newPart(type, anywhere) {
+    const y0 = anywhere ? Math.random() * VH : (type === 'embers' || type === 'pixels' ? VH + 10 : -10);
+    const base = { type, x: Math.random() * VW, y: y0, r: Math.random() * 6, vr: (Math.random() - .5) * 2, age: 0, life: 6 + Math.random() * 8 };
+    if (type === 'leaves') return { ...base, vx: 20 + Math.random() * 30, vy: 30 + Math.random() * 30, c: ['#e0662a', '#f0a030', '#c8402a', '#e8c040'][Math.floor(Math.random() * 4)] };
+    if (type === 'dust') return { ...base, vx: 8 + Math.random() * 12, vy: (Math.random() - .5) * 6, c: 'rgba(220,220,210,.55)' };
+    if (type === 'sparks') return { ...base, y: Math.random() * VH, vx: (Math.random() - .5) * 6, vy: -4 - Math.random() * 6, c: '#fff3a0', life: 1.5 + Math.random() * 2 };
+    if (type === 'pixels') return { ...base, vx: 0, vy: -18 - Math.random() * 14, c: ['#f8d800', '#58c858', '#80c8f8', '#fff'][Math.floor(Math.random() * 4)] };
+    if (type === 'embers') return { ...base, vx: (Math.random() - .5) * 10, vy: -16 - Math.random() * 16, c: '#ffa030' };
+    return { ...base, vx: 0, vy: 0, life: 0 };
+  }
+  function drawParticles(glowing) {
+    if (!parts.length) return;
+    const g = ['sparks', 'embers'].includes(parts[0].type);
+    if (g !== glowing) return;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = tod === 'night' ? 'rgba(40,52,130,.78)' : 'rgba(255,170,110,.55)';
-    ctx.fillRect(0, 0, VW, VH);
+    for (const q of parts) {
+      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.fillStyle = q.c;
+      if (q.type === 'leaves') { ctx.beginPath(); ctx.moveTo(0, -5); ctx.quadraticCurveTo(5, 0, 0, 5); ctx.quadraticCurveTo(-5, 0, 0, -5); ctx.fill(); }
+      else if (q.type === 'pixels') { ctx.fillRect(-3, -3, 6, 6); }
+      else if (q.type === 'sparks') { ctx.globalAlpha = Math.sin(q.age / q.life * Math.PI); ctx.fillRect(-1, -4, 2, 8); ctx.fillRect(-4, -1, 8, 2); }
+      else { ctx.globalAlpha = q.type === 'embers' ? Math.max(0, 1 - q.age / q.life) : .7; ctx.beginPath(); ctx.arc(0, 0, q.type === 'embers' ? 2.2 : 1.8, 0, 7); ctx.fill(); }
+      ctx.restore();
+    }
+  }
+  function drawNight(t) {
+    const tint = TH && TH.tint ? TH.tint[tod] : (tod === 'day' ? null : tod === 'night' ? 'rgba(40,52,130,.78)' : 'rgba(255,170,110,.55)');
+    const LT = (TH && TH.lights) || {}, power = tod === 'night' ? (LT.night ?? .55) : tod === 'sunset' ? (LT.night ?? .55) * .45 : (LT.day || 0);
+    if (!tint && !power) return;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (tint) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = tint; ctx.fillRect(0, 0, VW, VH); }
     ctx.globalCompositeOperation = 'lighter';
     const lights = [];
     for (const o of M.objects) if (o.light) lights.push([o.x * T + 32, o.y * T + 10, 170]);
     lights.push([M.objects[0].x * T + 190, M.objects[0].y * T + 110, 90]);     // окно домика
     for (const d of farm.decor) { const it = decorItem(d.item); if (it && it.light) lights.push([d.x * T + 32, d.y * T + 6, 150]); }
-    const fl = 1 + Math.sin(t / 130) * .03;
+    const fl = 1 + Math.sin(t / 130) * (LT.flicker ? .09 : .03);
+    // лампочка в гаражах ночью мигает
+    const blink = LT.blink && tod === 'night' && (Math.sin(t / 90) + Math.sin(t / 37)) > 1.55 ? 0.2 : 1;
     for (const [lx, ly, r] of lights) {
-      const s = w2s(lx, ly), rr = r * cam.z * fl;
+      const s = w2s(lx, ly), rr = r * cam.z * fl * (LT.flicker ? 1 + Math.sin(t / 70 + lx) * .06 : 1);
       if (s.x < -rr || s.y < -rr || s.x > VW + rr || s.y > VH + rr) continue;
       const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, rr);
-      g.addColorStop(0, tod === 'night' ? 'rgba(255,210,120,.55)' : 'rgba(255,210,120,.25)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      g.addColorStop(0, `rgba(255,210,120,${(power * blink).toFixed(3)})`); g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g; ctx.fillRect(s.x - rr, s.y - rr, rr * 2, rr * 2);
     }
-    // светлячки
-    if (tod === 'night') for (let i = 0; i < 18; i++) {
+    // светлячки (в деревне и осеннем саду)
+    if (tod === 'night' && (!TH || ['village', 'autumn'].includes(TH.id))) for (let i = 0; i < 18; i++) {
       const wx = (rnd(i, 1) * M.W * T + Math.sin(t / 2000 + i) * 60), wy = (rnd(i, 2) * M.H * T + Math.cos(t / 1700 + i) * 40), s = w2s(wx, wy);
       if (s.x < 0 || s.y < 0 || s.x > VW || s.y > VH) continue;
       const a = (Math.sin(t / 500 + i * 2) + 1) / 2; ctx.fillStyle = `rgba(255,245,140,${a * .9})`; ctx.beginPath(); ctx.arc(s.x, s.y, 3 * cam.z + 1, 0, 7); ctx.fill();
@@ -490,6 +573,7 @@ const Eng = (() => {
       M = map;
       $('viewport').prepend(canvas); $('viewport').appendChild(overlay);
       loadImages(Object.keys(CFG.sprites));
+      loadTheme('village');
       buildNature();
       const r = () => { resize(); };
       addEventListener('resize', r); r();
@@ -504,13 +588,15 @@ const Eng = (() => {
     },
     setFarm(f, { keepHero } = {}) {
       const parcelsChanged = JSON.stringify(f.parcels) !== JSON.stringify(farm.parcels);
-      farm = { plots: f.plots || [], decor: f.decor || [], parcels: f.parcels || [], zones: f.zones || ['garden'], lying: f.lying || [], extra: f.extra || farm.extra || [] };
+      farm = { plots: f.plots || [], decor: f.decor || [], parcels: f.parcels || [], zones: f.zones || ['garden'], lying: f.lying || [], extra: f.extra || farm.extra || [], sign: f.sign || '' };
       if (parcelsChanged) chunks = new Map();
       rebuildBlocked();
       if (!keepHero) { stopHero(); hero.x = 6 * T + T / 2; hero.y = 6 * T + T / 2 + 10; hero.path = []; cam.x = hero.x; cam.y = hero.y; cam.manual = false; hero.dir = 'd'; }
     },
     setExtra(list) { farm.extra = list; },
     setTod(t) { tod = t; },
+    setTheme(id) { if (TH && TH.id === id) return; loadTheme(id); cache.clear(); chunks = new Map(); parts.length = 0; buildNature(); },
+    theme: () => TH,
     setCostume(c) { hero.costume = c || 'default'; },
     walkable, tile, zoneAt, parcelAt, zoneOpen, footprint, decorItem, plotAt, aspect,
     walkToTile(tx, ty) { const goals = new Set(); if (walkable(tx, ty)) goals.add(tx + ',' + ty); else for (const k of goalsAround([[tx, ty]])) goals.add(k); return walkTo(goals); },

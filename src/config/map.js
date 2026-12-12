@@ -35,6 +35,7 @@ const OBJECTS = [
   { id: 'mailbox',  sprite: 'mailbox',   x: 6,  y: 4,  w: 1, h: 1, zone: 'garden', action: 'journal' },
   { id: 'npc',      sprite: 'npc_oldman', x: 3, y: 6,  w: 1, h: 1, zone: 'garden', action: 'quests' },
   { id: 'lantern',  sprite: 'lantern',   x: 1,  y: 5,  w: 1, h: 1, zone: 'garden', light: true },
+  { id: 'farmsign', sprite: 'sign_farm', x: 4,  y: 7,  w: 2, h: 1, zone: 'garden', action: 'sign' },   // табличка с названием фермы
   { id: 'well',     sprite: 'well',      x: 2,  y: 12, w: 2, h: 2, zone: 'garden' },
   { id: 'workshop', sprite: 'workshop',  x: 27, y: 3,  w: 5, h: 4, zone: 'workshop', action: 'workshop' },
   { id: 'anvil',    sprite: 'anvil',     x: 29, y: 8,  w: 1, h: 1, zone: 'workshop', action: 'workshop' },

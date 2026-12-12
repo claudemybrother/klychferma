@@ -5,7 +5,7 @@
 function rarTag(r) { const R = CFG.rarity[r]; return `<span class="rar" style="background:${R.color || '#9a8a74'}">${esc(R.name)}</span>`; }
 function openShop(tab = 'seeds') {
   Sound.init(); closeSeedPop();
-  const tabs = [['seeds', 'Семена'], ['decor', 'Декор'], ['plots', 'Земля'], ['votes', 'За голоса']];
+  const tabs = [['seeds', 'Семена'], ['decor', 'Декор'], ['themes', 'Темы'], ['plots', 'Земля'], ['votes', 'За голоса']];
   const m = modal('Магазин', { tabs, width: 620, onTab: (t, m) => renderShop(t, m) });
   if (tab !== 'seeds') m.win.querySelector(`.tab[data-t="${tab}"]`).click();
   tutorEvent('shop-open');
@@ -86,6 +86,7 @@ function renderShop(t, m) {
       catch (e) { oops(e); }
     });
   }
+  if (t === 'themes') renderThemes(m);
   if (t === 'votes') renderDonate(m);
 }
 async function buySeed(id, q, btn, m) {
@@ -243,8 +244,10 @@ async function renderNeighbors(t, m) {
   if (t === 'friends' || t === 'all') {
     await loadNeighbors();
     const list = G.neighbors[t];
-    const b = m.set(list.length ? `<div class="list">${list.map(p => `<div class="li">${avaHTML(p)}<div class="grow">${esc(p.name)}<small>${p.level} уровень${p.ripe ? ' · есть спелые ключи' : ''}</small></div>${(p.trinkets || []).map(x => img('trinket_' + x, '', 'style="width:24px;height:24px"')).join('')}<button class="btn small" data-v="${p.id}">В гости</button></div>`).join('')}</div>`
+    const b = m.set(list.length ? `<div class="list">${list.map(p => `<div class="li">${avaHTML(p)}<div class="grow">${esc(p.name)}<small>${p.level} уровень${p.ripe ? ' · есть спелые ключи' : ''}</small><small class="sg" data-sg="${p.id}"></small></div>${(p.trinkets || []).map(x => img('trinket_' + x, '', 'style="width:24px;height:24px"')).join('')}<button class="btn small" data-v="${p.id}">В гости</button></div>`).join('')}</div>`
       : `<div class="empty">${img('tool_neighbors')}${t === 'friends' ? 'Друзей из Калтента в игре пока нет. Позови их!' : 'Пока ты тут один. Скоро подтянутся!'}${t === 'friends' ? `<br><br><button class="btn" data-inv>Позвать друзей</button>` : ''}</div>`);
+    // название фермы — только через textContent
+    b.querySelectorAll('[data-sg]').forEach(x => { const p = list.find(q => q.id === +x.dataset.sg); if (p && p.sign) x.textContent = '«' + p.sign + '»'; });
     b.querySelectorAll('[data-v]').forEach(x => x.onclick = () => { m.close(); visit(+x.dataset.v); });
     const inv = b.querySelector('[data-inv]'); if (inv) inv.onclick = invite;
   } else {
@@ -305,7 +308,7 @@ async function visit(id) {
   try {
     const f = await api('/api/farm', { id });
     G.offset = f.now - Date.now(); stampPlots(f.plots, f.now); G.visit = f; G.mode = 'visit';
-    cancelQueue(); if (Build.active) Build.close();
+    cancelQueue(); if (Build.active) Build.close(); G.tryTheme = null; $('tryBar').classList.remove('show');
     renderVisitBar(); buildToolbar(); syncScene(false); renderHud(); renderStrip(); updateChip();
   } catch (e) { oops(e); }
   await transOpen(); G.busy = false;

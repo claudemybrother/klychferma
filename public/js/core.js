@@ -135,19 +135,34 @@ const SYN = {
   error: (c, d) => { tone(c, d, { f: 220, f2: 150, type: 'square', d: 0.18, v: 0.1 }); tone(c, d, { f: 160, type: 'square', t: 0.12, d: 0.2, v: 0.08 }); },
   whoosh: (c, d) => noise(c, d, { f: 400, f2: 3000, d: 0.5, v: 0.2, q: 0.7 }),
   pop: (c, d) => tone(c, d, { f: 400, f2: 900, type: 'sine', d: 0.1, v: 0.2 }),
+  // шаги героя — по теме фермы (тихо)
+  step: (c, d, o) => {
+    const k = o.type || 'soft';
+    if (k === 'soft') noise(c, d, { type: 'lowpass', f: 500, d: 0.07, v: 0.05 });
+    else if (k === 'leaves') noise(c, d, { type: 'bandpass', f: 3000, f2: 1800, d: 0.09, v: 0.05, q: 0.6 });
+    else if (k === 'asphalt') noise(c, d, { type: 'bandpass', f: 1400, d: 0.05, v: 0.07, q: 2 });
+    else if (k === 'metal') tone(c, d, { f: 1700 + Math.random() * 300, type: 'triangle', d: 0.06, v: 0.04 });
+    else if (k === 'blip') tone(c, d, { f: 220, f2: 180, type: 'square', d: 0.04, v: 0.03 });
+    else if (k === 'stone') { noise(c, d, { type: 'lowpass', f: 900, d: 0.06, v: 0.06 }); tone(c, d, { f: 120, type: 'sine', d: 0.06, v: 0.05 }); }
+  },
 };
 // Фоновая мелодия-луп: пентатоника, 92 bpm, тихо.
+// Фоновая мелодия-луп: ноты, темп и тембр берутся из темы фермы (src/config/themes.js → music).
 const Music = {
   next: 0, step: 0,
-  mel: [76, 0, 79, 76, 74, 0, 72, 0, 74, 76, 0, 79, 81, 0, 79, 0, 76, 0, 74, 72, 69, 0, 72, 0, 74, 0, 76, 74, 72, 0, 0, 0],
-  bass: [48, 48, 55, 55, 53, 53, 50, 55],
   schedule(ctx, dest) {
-    const spb = 60 / 92 / 2;
+    const th = typeof Eng !== 'undefined' && Eng.theme && Eng.theme();
+    const mu = (th && th.music) || { tempo: 92, wave: 'triangle', mel: [76, 0, 79, 76, 74, 0, 72, 0], bass: [48, 48, 55, 55] };
+    const spb = 60 / mu.tempo / 2, L = mu.mel.length;
     while (this.next < ctx.currentTime + 0.4) {
-      const t = this.next - ctx.currentTime, s = this.step % 32, m = this.mel[s];
-      if (m) tone(ctx, dest, { f: hz(m), type: 'triangle', t, d: spb * 1.8, v: 0.18, a: 0.01 });
-      if (s % 4 === 0) tone(ctx, dest, { f: hz(this.bass[(s / 4) | 0] - 12 + 12), type: 'sine', t, d: spb * 3.5, v: 0.22 });
-      if (s % 2 === 1) noise(ctx, dest, { type: 'highpass', f: 7000, t, d: 0.04, v: 0.04 });
+      const t = this.next - ctx.currentTime, s = this.step % L, m = mu.mel[s];
+      if (m) {
+        tone(ctx, dest, { f: hz(m), type: mu.wave || 'triangle', t, d: spb * (mu.chip ? .9 : 1.8), v: mu.wave === 'square' ? 0.07 : 0.18, a: 0.01 });
+        if (mu.chip && s % 2 === 0) tone(ctx, dest, { f: hz(m + 12), type: 'square', t: t + spb / 2, d: spb * .4, v: 0.04 });   // чиптюн-арпеджио
+      }
+      if (s % 4 === 0) { const bn = mu.bass[((s / 4) | 0) % mu.bass.length]; tone(ctx, dest, { f: hz(bn), type: mu.chip ? 'square' : 'sine', t, d: spb * (mu.drone ? 7.5 : 3.5), v: mu.chip ? 0.06 : 0.22 }); }
+      if (mu.tick) noise(ctx, dest, { type: 'highpass', f: 5200, t, d: 0.025, v: s % 2 ? 0.05 : 0.09 });            // тиканье механизма
+      else if (s % 2 === 1) noise(ctx, dest, { type: 'highpass', f: 7000, t, d: 0.04, v: mu.drone ? 0.015 : 0.04 });
       this.next += spb; this.step++;
     }
   },
