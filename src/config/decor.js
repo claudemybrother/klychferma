@@ -17,6 +17,9 @@ const DECOR = [
   { id: 'well', name: 'Колодец', price: 220, level: 6, w: 2, h: 2, sprites: ['well'] },
   // особый — не продаётся: награда за приглашённого друга (обоим)
   { id: 'friendship', name: 'Ключ дружбы', special: true, w: 1, h: 1, sprites: ['decor_friendship'], light: true },
+  // особые — награды за достижения (не продаются)
+  { id: 'scarecrow', name: 'Пугало-магнат', special: true, w: 1, h: 1, sprites: ['decor_scarecrow'] },
+  { id: 'key_monument', name: 'Памятник великому ключнику', special: true, w: 1, h: 1, sprites: ['decor_key_monument'], light: true },
   // эксклюзив за голоса
   { id: 'arch', name: 'Арка из ключей', donate: true, w: 2, h: 1, sprites: ['decor_arch', 'decor_arch_v'] },
   { id: 'gold_statue', name: 'Золотой ключ на постаменте', donate: true, w: 1, h: 1, sprites: ['decor_gold_statue'], light: true },

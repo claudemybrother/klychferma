@@ -73,6 +73,30 @@ button { font: inherit; }
 .inv-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .inv-redeem { margin-top: 14px; padding: 10px; border: 3px solid var(--ol); border-radius: 14px; background: #fff2b8; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; }
 .post-text { width: 100%; min-height: 110px; font: inherit; font-size: 14px; border: 3px solid var(--ol); border-radius: 12px; padding: 8px; }
+/* достижения */
+.medal { position: relative; flex: none; display: inline-block; }
+.medal > img:first-child { width: 100%; height: 100%; }
+.medal .mi { position: absolute; left: 25%; top: 43%; width: 50%; height: 43%; object-fit: contain; }
+.medal .mq { position: absolute; left: 0; right: 0; top: 46%; text-align: center; font-size: 22px; color: #6e604c; }
+.ach-pop { display: flex; justify-content: center; margin: 4px 0 6px; animation: pop .5s; }
+.ach-prof { display: flex; gap: 12px; align-items: center; background: #fff2b8; border: 3px solid var(--ol); border-radius: 16px; padding: 8px 10px; }
+.ach-prof small { display: block; font-size: 12px; opacity: .8; }
+.ach-title { margin-top: 6px; display: flex; align-items: center; gap: 6px; }
+.ach-slots { display: flex; gap: 6px; }
+.ach-slot { width: 52px; height: 62px; border: 3px dashed #b9a98c; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #9a8a74; }
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 6px 0 14px; }
+.ach-card { background: #fffaf0; border: 3px solid #d8ccaa; border-radius: 14px; padding: 8px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 3px; opacity: .78; }
+.ach-card.got { border-color: var(--ol); opacity: 1; cursor: pointer; }
+.ach-card.on { background: #fff2b8; box-shadow: 0 0 0 3px #ffd23d; }
+.ach-card .nm { font-size: 14px; line-height: 1.15; }
+.ach-card .ds { font-size: 11px; opacity: .85; line-height: 1.2; }
+.ach-card .cbar { width: 100%; margin: 4px 0 0; }
+.ach-card small { font-size: 11px; }
+.tp-medals { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; }
+.tp-medals span { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+.tp-medals img { width: 16px; height: 19px; }
+.tp-medals i { font-style: normal; }
+@media (max-width: 480px) { .ach-prof { flex-direction: column; text-align: center } .ach-grid { grid-template-columns: repeat(2, 1fr) } }
 /* погода и торговец */
 #wxBtn { position: absolute; left: 8px; top: 62px; z-index: 6; display: flex; gap: 6px; }
 .wx-pill { display: flex; align-items: center; gap: 4px; background: rgba(255,250,232,.92); border: 3px solid var(--ol); border-radius: 16px; padding: 2px 10px 2px 4px; font-size: 14px; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
@@ -530,6 +554,7 @@ button { font: inherit; }
 <script src="js/social.js"></script>
 <script src="js/minigames.js"></script>
 <script src="js/weather.js"></script>
+<script src="js/achievements.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

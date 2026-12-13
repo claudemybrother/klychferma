@@ -220,11 +220,13 @@ const trinketsOf = p => { try { return JSON.parse(p.trinkets || '[]'); } catch (
 function titleOf(p, now = Date.now()) {
   const T = require('./config/titles').TITLES;
   if (p.frame_until > now) return { id: 'month', name: T.month.name, frame: T.month.frame };
+  const sel = p.title_sel && T[p.title_sel];      // титул за достижения, выбранный игроком
+  if (sel && jsonList(p.titles).includes(p.title_sel)) return { id: p.title_sel, name: sel.name, frame: sel.frame };
   return null;
 }
 function publicPlayer(p, now = Date.now()) {
   const title = titleOf(p, now);
-  return { id: p.id, name: p.name, av: p.av, level: p.level, frame: !!title, title, trinkets: trinketsOf(p), sign: p.farm_sign || '', theme: p.theme || 'village' };
+  return { id: p.id, name: p.name, av: p.av, level: p.level, frame: !!title, title, trinkets: trinketsOf(p), sign: p.farm_sign || '', theme: p.theme || 'village', medals: require('./achievements').medalsOf(p) };
 }
 function nextParcelInfo(p) {
   const owned = jsonList(p.parcels), g = MAP.GARDEN;
@@ -339,6 +341,7 @@ async function harvestOne(q, p, plots, idx, now) {
   if (k.rarity === 'epic' || k.rarity === 'legendary') (p._brag = p._brag || []).push({ event: k.rarity, data: { key: k.id } });   // повод похвастаться
   await track(q, p, 'harvest', qty);
   if (rank(k.rarity) >= 1) await track(q, p, 'harvest_rare');
+  if (rusty) await track(q, p, 'harvest_rusty');
   hooks.emit('harvest', { player: p.id, ...res });
   return res;
 }
@@ -378,6 +381,7 @@ async function sell(q, p, item, qty) {
   }
   p.coins += coins;
   await track(q, p, 'sell', qty);
+  await track(q, p, 'sell:' + k.id, qty);
   hooks.emit('sell', { player: p.id, key: k.id, qty, coins });
   return { coins, bonuses, levelUp };
 }
@@ -555,7 +559,7 @@ const toPlayer = r => r && ({
   ...r, id: Number(r.id), coins: Number(r.coins), xp: Number(r.xp), level: Number(r.level), plots_free: Number(r.plots_free), plots_paid: Number(r.plots_paid),
   tutorial: Number(r.tutorial), plants: Number(r.plants), harvests: Number(r.harvests), frame_until: Number(r.frame_until), grease_day: Number(r.grease_day),
   created: Number(r.created), seen: Number(r.seen), pity: Number(r.pity || 0), tz: Number(r.tz ?? 180), rate_raise: Number(r.rate_raise || 0), theme: r.theme || 'village', themes: r.themes || '["village"]', farm_sign: r.farm_sign || '',
-  invite_code: r.invite_code || null, invited_by: r.invited_by ? Number(r.invited_by) : null, invite_rewarded: Number(r.invite_rewarded || 0), brag_day: Number(r.brag_day || 0), brag_count: Number(r.brag_count || 0), parcels: r.parcels || '[0,1]', zones: r.zones || '[]', costume: r.costume || 'default',
+  invite_code: r.invite_code || null, invited_by: r.invited_by ? Number(r.invited_by) : null, invite_rewarded: Number(r.invite_rewarded || 0), brag_day: Number(r.brag_day || 0), brag_count: Number(r.brag_count || 0), medals: r.medals || '[]', titles: r.titles || '[]', title_sel: r.title_sel || null, parcels: r.parcels || '[0,1]', zones: r.zones || '[]', costume: r.costume || 'default',
   gnome_until: Number(r.gnome_until || 0), gnome_last: Number(r.gnome_last || 0), dig_at: Number(r.dig_at || 0), chest_at: Number(r.chest_at || 0), login_day: Number(r.login_day || 0), streak: Number(r.streak || 0), costumes: r.costumes || '["default"]',
 });
 async function getPlayer(q, id) {
@@ -564,8 +568,8 @@ async function getPlayer(q, id) {
 }
 async function savePlayer(q, p) {
   await q(`UPDATE players SET name=$2, av=$3, coins=$4, xp=$5, level=$6, plots_free=$7, plots_paid=$8, tutorial=$9, plants=$10, harvests=$11,
-           frame_until=$12, trinkets=$13, grease_day=$14, seen=$15, pity=$16, tz=$17, rate_raise=$18, parcels=$19, zones=$20, costume=$21, gnome_until=$22, gnome_last=$23, dig_at=$24, chest_at=$25, login_day=$26, streak=$27, costumes=$28, theme=$29, themes=$30, farm_sign=$31, invited_by=$32, invite_rewarded=$33, brag_day=$34, brag_count=$35 WHERE id=$1`,
-    [p.id, p.name, p.av, p.coins, p.xp, p.level, p.plots_free, p.plots_paid, p.tutorial, p.plants, p.harvests, p.frame_until, p.trinkets, p.grease_day, p.seen, p.pity, p.tz, p.rate_raise, p.parcels, p.zones, p.costume, p.gnome_until, p.gnome_last, p.dig_at, p.chest_at, p.login_day, p.streak, p.costumes, p.theme, p.themes, p.farm_sign, p.invited_by, p.invite_rewarded, p.brag_day, p.brag_count]);
+           frame_until=$12, trinkets=$13, grease_day=$14, seen=$15, pity=$16, tz=$17, rate_raise=$18, parcels=$19, zones=$20, costume=$21, gnome_until=$22, gnome_last=$23, dig_at=$24, chest_at=$25, login_day=$26, streak=$27, costumes=$28, theme=$29, themes=$30, farm_sign=$31, invited_by=$32, invite_rewarded=$33, brag_day=$34, brag_count=$35, medals=$36, titles=$37, title_sel=$38 WHERE id=$1`,
+    [p.id, p.name, p.av, p.coins, p.xp, p.level, p.plots_free, p.plots_paid, p.tutorial, p.plants, p.harvests, p.frame_until, p.trinkets, p.grease_day, p.seen, p.pity, p.tz, p.rate_raise, p.parcels, p.zones, p.costume, p.gnome_until, p.gnome_last, p.dig_at, p.chest_at, p.login_day, p.streak, p.costumes, p.theme, p.themes, p.farm_sign, p.invited_by, p.invite_rewarded, p.brag_day, p.brag_count, p.medals, p.titles, p.title_sel]);
 }
 
 async function visitLimits(q, me, targetId) {
@@ -624,6 +628,7 @@ async function visitSteal(q, me, id, idx) {
   await invAdd(q, me.id, item, 1);
   await logAction(q, me.id, t.id, 'steal');
   await logEvent(q, t.id, me.id, 'steal', { key: k.id });
+  await track(q, me, 'steal');
   hooks.emit('visit', { actor: me.id, target: t.id, type: 'steal' });
   return { item, key: k.id, rarity: k.rarity, plot: plotView(pl, idx, now, t), limits: await visitLimits(q, me, t.id) };
 }

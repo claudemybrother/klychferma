@@ -99,6 +99,7 @@ async function lockSet(q, p, id, pin) {
       const tier = M2.CHESTS.tiers.find(t => t[1] === c.tier);
       const got = await Mech.grant(q, p, Mech.fogLoot(tier[2]));
       await Mech.track(q, p, 'chest');
+      await Mech.track(q, p, 'lockpick');
       return { ok: true, won: true, chest: Number(c.id), loot: got };
     }
     await q('UPDATE lockpicks SET done=$2, moves=$3 WHERE id=$1', [s.id, JSON.stringify(done), moves]);
@@ -107,7 +108,7 @@ async function lockSet(q, p, id, pin) {
   pos[pin] = 0;
   const broke = Math.random() < LOCKPICK.breakChance;
   let picks = await G.invGet(q, p.id, 'pick');
-  if (broke) { await G.invAdd(q, p.id, 'pick', -1); picks--; }
+  if (broke) { await G.invAdd(q, p.id, 'pick', -1); picks--; await Mech.track(q, p, 'pickbreak'); }
   const over = picks < 1;
   await q(`UPDATE lockpicks SET pos=$2, moves=$3, state=$4 WHERE id=$1`, [s.id, JSON.stringify(pos), moves, over ? 'lost' : 'active']);
   return { ok: false, pin, broke, picks, over, lock: pub({ ...s, pos: JSON.stringify(pos), moves }) };
@@ -156,7 +157,7 @@ async function fishHook(q, p, id) {
   else {
     const loot = pickW(FISHING.loot);
     const out = {};
-    if (loot.junk) { await G.invAdd(q, p.id, 'junk:' + loot.junk, 1); out.junk = loot.junk; }
+    if (loot.junk) { await G.invAdd(q, p.id, 'junk:' + loot.junk, 1); out.junk = loot.junk; await Mech.track(q, p, 'junk:' + loot.junk); }
     else if (loot.fishKey) {
       const k = C.KEY_BY_ID[loot.fishKey];
       await G.invAdd(q, p.id, 'key:' + k.id, 1);

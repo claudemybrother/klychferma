@@ -69,6 +69,7 @@ async function claim(q, me, id) {
   await q(`INSERT INTO collection(player_id,key,first_at,count) VALUES($1,$2,$3,1) ON CONFLICT(player_id,key) DO UPDATE SET count = collection.count + 1`, [me.id, key, now]);
   const levelUp = G.addXp(me, 15);
   (me._brag = me._brag || []).push({ event: 'lying', data: { key } });
+  await require('./mechanics').track(q, me, 'lying');
   if (Number(ev.owner) !== me.id)
     await q('INSERT INTO events(owner,actor,type,data,at) VALUES($1,$2,$3,$4,$5)', [ev.owner, me.id, 'lying', JSON.stringify({ text: `${me.name} нашёл ключ на твоей ферме: ${k.name}` }), now]);
   return { key, rarity: k.rarity, newKey: !had.rows.length, thatOne: key === L.thatOne, xp: 15, levelUp };

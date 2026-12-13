@@ -69,6 +69,7 @@ async function api(path, body = {}) {
   if (!r.ok || j.ok === false) throw Object.assign(new Error(j.error || 'Ошибка ' + r.status), { status: r.status, data: j });
   // поводы похвастаться и награда за приглашение приходят с любым ответом
   if (j.brags && typeof onBrags === 'function') setTimeout(() => onBrags(j.brags), 1200);
+  if (j.achievements && typeof onAchievements === 'function') setTimeout(() => onAchievements(j.achievements), 700);
   if (j.inviteReward) setTimeout(() => showLoot('Подарок за дружбу!', { seeds: j.inviteReward.reward.seeds, label: 'Приглашённый друг вырос — подарки обоим' }), 800);
   return j;
 }

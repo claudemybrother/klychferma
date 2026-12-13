@@ -59,6 +59,8 @@ async function ensureQuests(q, p) {
 }
 async function track(q, p, type, n = 1) {
   if (!p || !n) return;
+  await require('./achievements').bump(q, p, type, n);      // счётчики достижений
+  if (type.includes(':')) return;                             // детальные счётчики (sell:domofon …) — только для достижений
   await ensureQuests(q, p);
   const rows = await q('SELECT slot, qid, progress FROM quests WHERE player_id=$1 AND day=$2 AND claimed=0', [p.id, dayOf()]);
   for (const r of rows.rows) {
@@ -260,6 +262,7 @@ async function tradeRespond(q, p, id, accept) {
   await G.invAdd(q, p.id, t.give_item, 1);
   await q(`UPDATE trades SET status='done' WHERE id=$1`, [t.id]);
   await q('INSERT INTO events(owner,actor,type,data,at) VALUES($1,$2,$3,$4,$5)', [t.from_id, p.id, 'trade_ok', JSON.stringify({ give: t.give_item, got: mine }), Date.now()]);
+  await track(q, p, 'trade');
   return { accepted: true, got: t.give_item, gave: mine };
 }
 async function tradeCancel(q, p, id) {
@@ -279,6 +282,7 @@ async function gift(q, p, to, seed) {
   await G.invAdd(q, t.id, 'seed:' + seed, 1);
   await q('INSERT INTO actions(actor,target,type,day,at) VALUES($1,$2,$3,$4,$5)', [p.id, t.id, 'gift', G.dayNum(), Date.now()]);
   await q('INSERT INTO events(owner,actor,type,data,at) VALUES($1,$2,$3,$4,$5)', [t.id, p.id, 'gift', JSON.stringify({ seed }), Date.now()]);
+  await track(q, p, 'gift');
   return { seed };
 }
 

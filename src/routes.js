@@ -7,6 +7,7 @@ const Lying = require('./lyingkey');
 const Social = require('./social');
 const Mini = require('./minigames');
 const Weather = require('./weather');
+const Ach = require('./achievements');
 const withState = f => async (q, p, b) => ({ ...(await f(q, p, b)), state: await G.fullState(q, p) });
 
 const routes = {
@@ -39,6 +40,10 @@ const routes = {
   '/api/fish/cast':    (q, p) => Mini.fishCast(q, p),
   '/api/fish/hook':    withState((q, p, b) => Mini.fishHook(q, p, b.id)),
   '/api/junk/sell':    withState((q, p, b) => Mini.sellJunk(q, p, String(b.id || ''))),
+  // достижения, медали, титулы
+  '/api/achievements': (q, p) => Ach.list(q, p),
+  '/api/medals':       withState((q, p, b) => Ach.setMedals(q, p, b.ids)),
+  '/api/title':        withState((q, p, b) => Ach.setTitle(q, p, b.id ? String(b.id) : null)),
   // погода и бродячий торговец
   '/api/weather':      async () => ({ weather: Weather.weatherView() }),
   '/api/merchant':     async (q, p) => ({ merchant: await Weather.merchantView(q, p) }),

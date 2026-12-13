@@ -677,6 +677,41 @@ S.merchant = svg(80, 104, shadow(40, 98, 28, 6) +
   toon(P(circ(34, 40, 14)), PAL.skin, { sw: 4 }) + `<circle cx="30" cy="40" r="2.2" fill="${OL}"/><circle cx="39" cy="40" r="2.2" fill="${OL}"/>` + line('M30 47Q34 50 38 47', OL, 2.5) +
   toon(P('M16 30Q34 14 52 30Q34 26 16 30Z') + P('M24 28Q34 8 44 28Z'), { base: '#7a4ab8', shade: '#4e2b82' }, { sw: 4 }) + toon(P('M30 22L34 14L38 22Z'), PAL.gold, { sw: 2 }));
 
+
+// ======================= «НАЭЛЕКТРИЗОВАННЫЕ» КЛЮЧИ (гроза) =======================
+const bolt = (x, y, k = 1) => toon(P(`M${x + 4 * k} ${y}L${x - 6 * k} ${y + 14 * k}H${x + 1 * k}L${x - 4 * k} ${y + 26 * k}L${x + 10 * k} ${y + 10 * k}H${x + 3 * k}L${x + 8 * k} ${y}Z`), PAL.yellow, { sw: 3 });
+S.key_zap = svg(96, 96, keyBody({ base: '#9fd4ff', shade: '#4f8fd0' }) + toon(P(circ(48, 26, 18) + circ(48, 26, 7)), { base: '#9fd4ff', shade: '#4f8fd0' }) +
+  bolt(20, 20) + bolt(74, 46, .8) + line('M30 12L24 6M66 12L72 6M28 40L20 44', '#fff36a', 3) + sparkle(76, 18, 6, '#fff36a'));
+S.key_thunder = svg(96, 96, keyBody({ base: '#8f97b0', shade: '#5c6378' }) +
+  toon(P('M48 46C36 46 26 40 26 30C26 22 32 16 40 16C42 8 50 4 58 6C66 8 70 14 70 20C76 22 78 28 76 34C74 42 64 46 48 46Z'), { base: '#a7b0c8', shade: '#6b7490' }) +
+  bolt(44, 22, .9) + toon(P('M30 52C28 56 28 58 30 60C32 58 32 56 30 52Z') + P('M68 56C66 60 66 62 68 64C70 62 70 60 68 56Z'), PAL.water, { sw: 2.5 }));
+
+// ======================= ДОСТИЖЕНИЯ: медали, рамка титула, календарь, наградной декор =======================
+const medal = (c, ribbon) => svg(96, 112, toon(P('M30 4H46L54 44H38Z') + P('M66 4H50L42 44H58Z'), ribbon, { sw: 4 }) +
+  toon(P(circ(48, 70, 36)), c, { sw: 5 }) + `<circle cx="48" cy="70" r="27" fill="none" stroke="${OL}" stroke-width="2.5" opacity=".5"/>` + hl('M24 60C26 48 36 40 46 38C38 44 30 52 28 64Z', .6));
+S.medal_bronze = medal({ base: '#e09a5a', shade: '#a45e26' }, { base: '#4a8fe0', shade: '#2b5fae' });
+S.medal_silver = medal({ base: '#e8eef4', shade: '#9aa7b4' }, { base: '#ee5a43', shade: '#a8301f' });
+S.medal_gold = medal({ base: '#ffd23d', shade: '#dc8f10' }, { base: '#46a85a', shade: '#2a7038' });
+S.medal_hidden = medal({ base: '#cfc6b4', shade: '#968c78' }, { base: '#9a8a74', shade: '#6e604c' });
+// рамка титула за достижения: серебряный венок + звёздочка сверху (ник не перекрывает — как frame_month)
+S.frame_ach = svg(128, 128,
+  `<defs><mask id="fa"><rect width="128" height="128" fill="#fff"/><circle cx="64" cy="74" r="40" fill="#000"/></mask></defs>` +
+  `<g mask="url(#fa)">` + toon(P(circ(64, 74, 47)), PAL.silver, { sw: 4 }) + `</g>` + `<circle cx="64" cy="74" r="40" fill="none" stroke="${OL}" stroke-width="3.5"/>` +
+  Array.from({ length: 12 }, (_, i) => { const a = (205 + i * 11) * Math.PI / 180, x = 64 + Math.cos(a) * 44, y = 74 + Math.sin(a) * 44; return `<ellipse cx="${x}" cy="${y}" rx="5" ry="2.6" transform="rotate(${205 + i * 11 + 90} ${x} ${y})" fill="#7fb8d8" stroke="${OL}" stroke-width="1.3"/>`; }).join('') +
+  Array.from({ length: 12 }, (_, i) => { const a = (335 - i * 11) * Math.PI / 180, x = 64 + Math.cos(a) * 44, y = 74 + Math.sin(a) * 44; return `<ellipse cx="${x}" cy="${y}" rx="5" ry="2.6" transform="rotate(${335 - i * 11 + 90} ${x} ${y})" fill="#7fb8d8" stroke="${OL}" stroke-width="1.3"/>`; }).join('') +
+  toon(P('M64 6L71 20L86 22L75 32L78 47L64 40L50 47L53 32L42 22L57 20Z'), PAL.gold, { sw: 3.5 }) + sparkle(96, 22, 5) + sparkle(32, 24, 4));
+S.calendar = svg(64, 64, toon(P('M8 12H56V58H8Z'), PAL.paper, { sw: 4 }) + toon(P('M8 12H56V24H8Z'), PAL.red, { sw: 4 }) +
+  line('M20 6V16M44 6V16', OL, 4) + `<path d="M20 40L28 48L44 32" fill="none" stroke="#3aa04a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`);
+// декор-награды
+S.decor_scarecrow = svg(64, 112, shadow(32, 106, 20, 5) + toon(P('M30 40H34V104H30Z') + P('M8 50H56V56H8Z'), PAL.woodDark, { sw: 4 }) +
+  toon(P('M18 48H46L50 82H14Z'), { base: '#5a8fd0', shade: '#36609a' }, { sw: 4 }) + toon(P(circ(32, 32, 13)), { base: '#f3d48a', shade: '#c9a04f' }, { sw: 4 }) +
+  `<circle cx="27" cy="31" r="2" fill="${OL}"/><circle cx="37" cy="31" r="2" fill="${OL}"/>` + line('M27 38Q32 41 37 38', OL, 2) +
+  toon(P('M12 22H52L46 16H18Z') + P('M22 16Q32 0 42 16Z'), { base: '#b5793c', shade: '#7e4f22' }, { sw: 3.5 }) +
+  toon(P('M44 60L50 54L56 60L50 66Z'), PAL.gold, { sw: 2.5 }) + toon(P('M50 66V78'), PAL.gold, { sw: 2.5 }));
+S.decor_key_monument = svg(64, 112, shadow(32, 106, 24, 5) + toon(P('M10 84H54V104H10Z'), PAL.stone, { sw: 4 }) + toon(P('M16 76H48V86H16Z'), PAL.stone, { sw: 4 }) +
+  `<g transform="translate(9 -4) scale(.48)">${toon(P(circ(48, 30, 22) + circ(48, 30, 10)) + P('M42 50H54V160H42Z') + P('M54 124H74V134H66V144H76V156H54Z'), PAL.gold)}</g>` +
+  sparkle(54, 14, 6) + sparkle(10, 40, 4) + line('M18 94H46', '#7c818c', 2.5));
+
 // «Ключ дружбы» — награда за приглашённого друга: ключ с бородкой-сердцем на постаменте
 S.decor_friendship = svg(64, 96, shadow(32, 90, 22, 5) + toon(P('M12 66H52V88H12Z'), { base: '#e8a0c0', shade: '#b06088' }, { sw: 4 }) + line('M14 72H50', '#fff', 2) +
   `<g transform="translate(10 -2) scale(.46)">` + toon(P('M48 46C26 34 14 24 14 14C14 6 20 2 27 2C34 2 40 6 48 14C56 6 62 2 69 2C76 2 82 6 82 14C82 24 70 34 48 46Z') + P('M44 40H52V128H44Z') + P('M52 104H66V128H52Z'), PAL.gold, { sw: 8 }) +

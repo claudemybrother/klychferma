@@ -90,6 +90,7 @@ async function merchantBuy(q, p, idx) {
   const got = await Mech.grant(q, p, rest);
   if (pick) { await G.invAdd(q, p.id, 'pick', pick); got.pick = pick; }
   if (bait) { await Mini.addBait(q, p, bait); got.bait = bait; }
+  await Mech.track(q, p, 'merchant');
   return { bought: o.label, price: o.price, ...got };
 }
 

@@ -21,6 +21,7 @@ require('./migrations/v7-themes')(add);
 require('./migrations/v8-social')(add);
 require('./migrations/v9-minigames')(add);
 require('./migrations/v10-weather')(add);
+require('./migrations/v11-achievements')(add);
 
 async function tableExists(q, name) {
   const r = await q(`SELECT 1 FROM information_schema.tables WHERE table_name=$1`, [name]);

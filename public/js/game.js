@@ -542,7 +542,11 @@ function avaHTML(p, extra = '') {
     line(p.name || 'Игрок', 'tp-name');
     line('Уровень ' + (p.level || 1), 'tp-sub');
     if (p.title && p.title.name) line('🏅 ' + p.title.name, 'tp-title');
-    if (p.medals && p.medals.length) line('Медали: ' + p.medals.map(m => m.name || m).join(', '), 'tp-sub');
+    if (p.medals && p.medals.length) {             // медали: значок по уровню + название (текстом)
+      const row = el('div', 'tp-medals');
+      for (const md of p.medals) { const s = el('span'); const im = new Image(); im.src = spr('medal_' + md.tier); im.alt = ''; const t = el('i'); t.textContent = md.name; s.append(im, t); row.appendChild(s); }
+      tip.appendChild(row);
+    }
     if (p.clan && p.clan.name) line('Связка: ' + p.clan.name, 'tp-sub');
     if (p.sign) line('«' + p.sign + '»', 'tp-sub');
     tip.classList.add('show');

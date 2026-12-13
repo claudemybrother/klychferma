@@ -180,7 +180,7 @@ async function retryPending() {
 // =====================================================================
 function openCollection(tab = 'ring') {
   Sound.init(); closeSeedPop();
-  const m = modal('Связка ключей', { tabs: [['ring', 'Коллекция'], ['store', 'Склад']], width: 620, onTab: (t, m) => renderCollection(t, m) });
+  const m = modal('Связка ключей', { tabs: [['ring', 'Коллекция'], ['store', 'Склад'], ['ach', 'Медали']], width: 620, onTab: (t, m) => t === 'ach' ? (m.close(), openAchievements()) : renderCollection(t, m) });
   if (tab !== 'ring') m.win.querySelector(`.tab[data-t="${tab}"]`).click();
   tutorEvent('keyring-open');
 }

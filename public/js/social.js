@@ -5,9 +5,12 @@
 // =====================================================================
 const BRAG_TITLE = { legendary: 'Легендарный ключ!', epic: 'Эпический ключ!', level: 'Новый уровень!', lying: 'Ты нашёл лежавший ключ!', medal: 'Новая медаль!', farmweek: 'Ферма недели!' };
 const bragSeen = new Set();
+// за один раз предлагаем похвастаться только самым ярким событием — без череды окон
+const BRAG_RANK = { legendary: 6, farmweek: 5, epic: 4, medal: 3, lying: 2, level: 1 };
 function onBrags(list) {
-  for (const o of list || []) {
-    if (bragSeen.has(o.id)) continue; bragSeen.add(o.id);
+  const best = (list || []).filter(o => !bragSeen.has(o.id)).sort((a, b) => (BRAG_RANK[b.event] || 0) - (BRAG_RANK[a.event] || 0)).slice(0, 1);
+  for (const o of list || []) bragSeen.add(o.id);
+  for (const o of best) {
     queueReward(done => {
       const icon = o.data && o.data.key && KEY[o.data.key] ? keySpr(o.data.key) : o.event === 'level' ? 'star' : 'app_icon';
       const m = modal(BRAG_TITLE[o.event] || 'Есть чем похвастаться', { width: 380, onClose: done, body: `<div class="reward">${img(icon, '', 'style="width:90px;height:90px"')}

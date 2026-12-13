@@ -103,5 +103,6 @@ $('shopBtn').onclick = () => { Sound.init(); Sound.play('click'); openShop(); };
 $('sndBtn').onclick = () => { Sound.init(); Sound.setSfx(!Sound.sfxOn); Sound.play('click'); };
 $('musBtn').onclick = () => { Sound.init(); Sound.play('click'); Sound.setMusic(!Sound.musicOn); };
 $('coinPlate').onclick = () => { Sound.init(); Sound.play('coins', { n: 1 }); openShop('votes'); };
-$('lvlPlate').onclick = () => { Sound.init(); Sound.play('click'); if (G.me) toast(`Уровень ${G.me.level}: до следующего ${fmtNum(G.me.levelNext - G.me.xp)} опыта`, { icon: 'star' }); };
+$('lvlPlate').onclick = () => { Sound.init(); openAchievements(); };   // уровень → достижения и медали
+$('lvlPlate').style.cursor = 'pointer';
 boot();
