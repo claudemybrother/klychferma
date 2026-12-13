@@ -712,6 +712,18 @@ S.decor_key_monument = svg(64, 112, shadow(32, 106, 24, 5) + toon(P('M10 84H54V1
   `<g transform="translate(9 -4) scale(.48)">${toon(P(circ(48, 30, 22) + circ(48, 30, 10)) + P('M42 50H54V160H42Z') + P('M54 124H74V134H66V144H76V156H54Z'), PAL.gold)}</g>` +
   sparkle(54, 14, 6) + sparkle(10, 40, 4) + line('M18 94H46', '#7c818c', 2.5));
 
+
+// ======================= ЗНАЧКИ СВЯЗОК (щит 64×72) =======================
+const shield = (c, inner) => svg(64, 72, toon(P('M32 4L58 12V36Q58 58 32 68Q6 58 6 36V12Z'), c, { sw: 5 }) + `<path d="M32 12L50 18V36Q50 52 32 60Q14 52 14 36V18Z" fill="#fff" opacity=".22"/>` + inner);
+S.clan_key = shield(PAL.blue, `<g transform="translate(14 12) scale(.38)">${toon(P(circ(48, 26, 18) + circ(48, 26, 7)) + P('M43 44H53V88H43Z') + P('M53 64H66V72H53Z'), PAL.gold)}</g>`);
+S.clan_lock = shield(PAL.red, toon(P('M20 34H44V56H20Z'), PAL.gold, { sw: 3.5 }) + line('M24 34V28Q24 18 32 18Q40 18 40 28V34', OL, 4) + `<circle cx="32" cy="43" r="3" fill="${OL}"/>` + line('M32 45V50', OL, 3));
+S.clan_carrot = shield(PAL.green, toon(P('M26 26Q32 22 38 26L33 58Q32 60 31 58Z'), { base: '#ff9a3a', shade: '#d06a10' }, { sw: 3 }) + toon(P('M32 24Q26 12 22 14Q28 18 30 24Z') + P('M32 24Q38 12 42 14Q36 18 34 24Z'), PAL.leaf, { sw: 2.5 }));
+S.clan_crown = shield(PAL.purple, toon(P('M16 48L14 24L24 34L32 18L40 34L50 24L48 48Z'), PAL.gold, { sw: 3.5 }) + `<circle cx="32" cy="40" r="3" fill="#ee5a43" stroke="${OL}" stroke-width="1.5"/>`);
+S.clan_skull = shield(PAL.rubber, toon(P('M32 18C44 18 48 26 48 34C48 40 44 42 42 44V50H22V44C20 42 16 40 16 34C16 26 20 18 32 18Z'), PAL.white, { sw: 3.5 }) + `<circle cx="26" cy="34" r="4" fill="${OL}"/><circle cx="38" cy="34" r="4" fill="${OL}"/>` + line('M28 48V52M32 48V52M36 48V52', OL, 2));
+S.clan_drop = shield(PAL.water, toon(P('M32 16C40 28 46 36 46 44C46 52 40 58 32 58C24 58 18 52 18 44C18 36 24 28 32 16Z'), PAL.blue, { sw: 3.5 }) + hl('M24 42C24 36 27 32 30 28C29 34 28 38 28 44Z', .7));
+S.clan_star = shield(PAL.wood, toon(P('M32 16L37 28L50 29L40 38L43 51L32 44L21 51L24 38L14 29L27 28Z'), PAL.yellow, { sw: 3.5 }));
+S.clan_gear = shield(PAL.steel, toon(P(Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; const x = 32 + Math.cos(a) * 16, y = 38 + Math.sin(a) * 16; return `M${x - 4} ${y - 4}H${x + 4}V${y + 4}H${x - 4}Z`; }).join('') + circ(32, 38, 13) + circ(32, 38, 5)), PAL.brass, { sw: 3 }));
+
 // «Ключ дружбы» — награда за приглашённого друга: ключ с бородкой-сердцем на постаменте
 S.decor_friendship = svg(64, 96, shadow(32, 90, 22, 5) + toon(P('M12 66H52V88H12Z'), { base: '#e8a0c0', shade: '#b06088' }, { sw: 4 }) + line('M14 72H50', '#fff', 2) +
   `<g transform="translate(10 -2) scale(.46)">` + toon(P('M48 46C26 34 14 24 14 14C14 6 20 2 27 2C34 2 40 6 48 14C56 6 62 2 69 2C76 2 82 6 82 14C82 24 70 34 48 46Z') + P('M44 40H52V128H44Z') + P('M52 104H66V128H52Z'), PAL.gold, { sw: 8 }) +

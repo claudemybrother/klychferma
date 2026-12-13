@@ -133,7 +133,10 @@ async function api(token, p, body = {}) {
   ok(!!ch, 'на карте появился сундук: замок под ' + (ch && ch.lock));
   await api(token, '/api/dev/give', { item: 'key:' + ch.lock, qty: 1 });
   await page.evaluate(() => poll(true)); await page.waitForTimeout(600); await closeModals();
-  await tapTile(ch.x, ch.y); await waitFor(() => [...document.querySelectorAll('.win-head')].some(x => /Сундук/.test(x.textContent)));
+  // сундук мог появиться у края карты — под лентой соседей/панелью; тогда «нажимаем» на него напрямую
+  const under = await page.evaluate(([x, y]) => { Eng.focus(x, y); const p = Eng.tileScreen(x, y); const e = document.elementFromPoint(p.x, p.y); return !e || e.tagName !== 'CANVAS'; }, [ch.x, ch.y]);
+  if (under) await page.evaluate(c => TapHandlers.chest({ chest: G.extra.chests.find(x => x.id === c) }), ch.id); else await tapTile(ch.x, ch.y);
+  await waitFor(() => [...document.querySelectorAll('.win-head')].some(x => /Сундук/.test(x.textContent)));
   wt = await page.evaluate(() => [...document.querySelectorAll('.win-head')].map(x => x.textContent).join('|'));
   ok(/Сундук открыт/.test(wt), 'герой дошёл до сундука и открыл его ключом: ' + wt);
   await closeModals(); await page.waitForTimeout(400);

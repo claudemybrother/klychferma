@@ -226,7 +226,7 @@ function titleOf(p, now = Date.now()) {
 }
 function publicPlayer(p, now = Date.now()) {
   const title = titleOf(p, now);
-  return { id: p.id, name: p.name, av: p.av, level: p.level, frame: !!title, title, trinkets: trinketsOf(p), sign: p.farm_sign || '', theme: p.theme || 'village', medals: require('./achievements').medalsOf(p) };
+  return { id: p.id, name: p.name, av: p.av, level: p.level, frame: !!title, title, trinkets: trinketsOf(p), sign: p.farm_sign || '', theme: p.theme || 'village', medals: require('./achievements').medalsOf(p), clan: require('./clans').publicClan(p.clan_id) };
 }
 function nextParcelInfo(p) {
   const owned = jsonList(p.parcels), g = MAP.GARDEN;
@@ -235,7 +235,7 @@ function nextParcelInfo(p) {
 }
 async function meView(q, p, now = Date.now()) {
   const li = levelInfo(p.xp);
-  const unread = await q(`SELECT COUNT(*) AS n FROM events WHERE owner=$1 AND seen=0 AND type IN ('water','steal','toss','raise','trade','trade_ok','trade_no','gift','lying','invite')`, [p.id]);
+  const unread = await q(`SELECT COUNT(*) AS n FROM events WHERE owner=$1 AND seen=0 AND type IN ('water','steal','toss','raise','trade','trade_ok','trade_no','gift','lying','invite','clan')`, [p.id]);
   return {
     ...publicPlayer(p, now), kid: p.kid, coins: p.coins, xp: p.xp, levelStart: li.start, levelNext: li.next,
     plots: Number((await q('SELECT COUNT(*) AS n FROM plots WHERE player_id=$1', [p.id])).rows[0].n), plotLimit: plotLimit(p), plotsPaid: p.plots_paid,
@@ -559,7 +559,7 @@ const toPlayer = r => r && ({
   ...r, id: Number(r.id), coins: Number(r.coins), xp: Number(r.xp), level: Number(r.level), plots_free: Number(r.plots_free), plots_paid: Number(r.plots_paid),
   tutorial: Number(r.tutorial), plants: Number(r.plants), harvests: Number(r.harvests), frame_until: Number(r.frame_until), grease_day: Number(r.grease_day),
   created: Number(r.created), seen: Number(r.seen), pity: Number(r.pity || 0), tz: Number(r.tz ?? 180), rate_raise: Number(r.rate_raise || 0), theme: r.theme || 'village', themes: r.themes || '["village"]', farm_sign: r.farm_sign || '',
-  invite_code: r.invite_code || null, invited_by: r.invited_by ? Number(r.invited_by) : null, invite_rewarded: Number(r.invite_rewarded || 0), brag_day: Number(r.brag_day || 0), brag_count: Number(r.brag_count || 0), medals: r.medals || '[]', titles: r.titles || '[]', title_sel: r.title_sel || null, parcels: r.parcels || '[0,1]', zones: r.zones || '[]', costume: r.costume || 'default',
+  invite_code: r.invite_code || null, invited_by: r.invited_by ? Number(r.invited_by) : null, invite_rewarded: Number(r.invite_rewarded || 0), brag_day: Number(r.brag_day || 0), brag_count: Number(r.brag_count || 0), medals: r.medals || '[]', titles: r.titles || '[]', title_sel: r.title_sel || null, clan_id: r.clan_id ? Number(r.clan_id) : null, parcels: r.parcels || '[0,1]', zones: r.zones || '[]', costume: r.costume || 'default',
   gnome_until: Number(r.gnome_until || 0), gnome_last: Number(r.gnome_last || 0), dig_at: Number(r.dig_at || 0), chest_at: Number(r.chest_at || 0), login_day: Number(r.login_day || 0), streak: Number(r.streak || 0), costumes: r.costumes || '["default"]',
 });
 async function getPlayer(q, id) {
@@ -573,9 +573,11 @@ async function savePlayer(q, p) {
 }
 
 async function visitLimits(q, me, targetId) {
+  const clanmate = await require('./clans').sameClan(q, me.id, targetId);   // своя связка: полив без лимита, красть нельзя
   return {
-    watersLeft: Math.max(0, B.neighborWatersPerDay - await usedToday(q, me.id, 'water')),
-    stealUsed: await usedToday(q, me.id, 'steal', targetId) >= B.stealsPerNeighborPerDay,
+    clanmate,
+    watersLeft: clanmate ? 99 : Math.max(0, B.neighborWatersPerDay - await usedToday(q, me.id, 'water')),
+    stealUsed: clanmate || await usedToday(q, me.id, 'steal', targetId) >= B.stealsPerNeighborPerDay,
     tossesLeft: Math.max(0, B.tossesPerDay - await usedToday(q, me.id, 'toss')),
     tossedHere: await usedToday(q, me.id, 'toss', targetId) >= B.tossesPerNeighborPerDay,
     raisedHere: await usedToday(q, me.id, 'raise', targetId) >= 1,
@@ -599,7 +601,8 @@ async function farmOf(q, me, id) {
 
 async function visitWater(q, me, id, idx) {
   const t = await getNeighbor(q, me, id);
-  if (await usedToday(q, me.id, 'water') >= B.neighborWatersPerDay) fail('На сегодня вода у тебя кончилась — приходи завтра');
+  const clanmate = await require('./clans').sameClan(q, me.id, t.id);
+  if (!clanmate && await usedToday(q, me.id, 'water') >= B.neighborWatersPerDay) fail('На сегодня вода у тебя кончилась — приходи завтра');
   const now = Date.now(), plots = await settleFarm(q, t, now), pl = checkPlot(t, plots, idx); idx = pl.idx;
   if (plotState(pl, now) !== 'growing') fail('Поливать можно только растущую грядку');
   if (pl.nb_watered) fail('Эту грядку уже полил кто-то из соседей');
@@ -615,6 +618,7 @@ async function visitWater(q, me, id, idx) {
 
 async function visitSteal(q, me, id, idx) {
   const t = await getNeighbor(q, me, id);
+  if (await require('./clans').sameClan(q, me.id, t.id)) fail('У своих по связке не таскают!');
   if (await usedToday(q, me.id, 'steal', t.id) >= B.stealsPerNeighborPerDay) fail('У этого соседа ты сегодня уже таскал — совесть надо иметь');
   const now = Date.now(), plots = await settleFarm(q, t, now), pl = checkPlot(t, plots, idx), st = plotState(pl, now); idx = pl.idx;
   if (st !== 'ripe' && st !== 'rusty') fail('Тут нечего тащить — ещё не созрело');
@@ -674,7 +678,7 @@ async function freeLawnTile(q, owner, zoneId = null) {
 
 async function journal(q, p) {
   const r = await q(`SELECT e.id, e.type, e.data, e.at, e.seen, a.id AS aid, a.name, a.av FROM events e LEFT JOIN players a ON a.id=e.actor
-                     WHERE e.owner=$1 AND e.type IN ('water','steal','toss','raise','trade','trade_ok','trade_no','gift','lying','invite') ORDER BY e.id DESC LIMIT 50`, [p.id]);
+                     WHERE e.owner=$1 AND e.type IN ('water','steal','toss','raise','trade','trade_ok','trade_no','gift','lying','invite','clan') ORDER BY e.id DESC LIMIT 50`, [p.id]);
   await q(`UPDATE events SET seen=1 WHERE owner=$1 AND seen=0`, [p.id]);
   return r.rows.map(x => ({ id: Number(x.id), type: x.type, data: JSON.parse(x.data || '{}'), at: Number(x.at), unread: !Number(x.seen),
     actor: x.aid ? { id: Number(x.aid), name: x.name, av: x.av } : null }));

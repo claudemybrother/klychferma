@@ -73,6 +73,17 @@ button { font: inherit; }
 .inv-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .inv-redeem { margin-top: 14px; padding: 10px; border: 3px solid var(--ol); border-radius: 14px; background: #fff2b8; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; }
 .post-text { width: 100%; min-height: 110px; font: inherit; font-size: 14px; border: 3px solid var(--ol); border-radius: 12px; padding: 8px; }
+/* связки */
+.cl-head { display: flex; gap: 12px; align-items: center; background: #fff2b8; border: 3px solid var(--ol); border-radius: 16px; padding: 8px 12px; }
+.cl-head .cl-n { font-size: 20px; word-break: break-word; } .cl-head small { display: block; font-size: 13px; opacity: .85; word-break: break-word; }
+.cl-search { display: flex; gap: 6px; margin: 6px 0 8px; } .cl-search input { flex: 1; }
+.cl-form { display: flex; flex-direction: column; gap: 6px; } .cl-form label { font-size: 14px; margin-top: 4px; }
+.cl-icons { display: flex; flex-wrap: wrap; gap: 6px; }
+.cl-ic { width: 52px; height: 56px; border: 3px solid #d8ccaa; border-radius: 12px; background: #fffaf0; cursor: pointer; padding: 2px; }
+.cl-ic img { width: 100%; height: 100%; } .cl-ic.sel { border-color: var(--ol); background: #fff2b8; }
+.cl-log { max-height: 180px; overflow: auto; font-size: 12px; background: #fffaf0; border: 2px solid #d8ccaa; border-radius: 10px; padding: 6px 8px; }
+.cl-log div { padding: 2px 0; border-bottom: 1px dashed #e8dcc0; word-break: break-word; }
+.cl-inv { background: #fff2b8; }
 /* достижения */
 .medal { position: relative; flex: none; display: inline-block; }
 .medal > img:first-child { width: 100%; height: 100%; }
@@ -555,6 +566,7 @@ button { font: inherit; }
 <script src="js/minigames.js"></script>
 <script src="js/weather.js"></script>
 <script src="js/achievements.js"></script>
+<script src="js/clans.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

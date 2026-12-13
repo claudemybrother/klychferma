@@ -147,7 +147,8 @@ function plotActions(p) {
       else acts.push({ label: 'Полить', icon: 'tool_water', kind: 'water', run: task('nwater', 'tool_water', () => doVisitWater(p.idx)) });
     }
     if (p.state === 'ripe' || p.state === 'rusty') {
-      if (L.stealUsed) acts.push({ label: 'Сегодня уже таскал', off: true });
+      if (L.clanmate) acts.push({ label: 'Своих не обворовывают', off: true });
+      else if (L.stealUsed) acts.push({ label: 'Сегодня уже таскал', off: true });
       else if (p.left < p.yield) acts.push({ label: 'Уже стащили', off: true });
       else acts.push({ label: 'Стащить', icon: 'thief', kind: 'steal', cls: 'red', run: task('steal', 'thief', () => doVisitSteal(p.idx)) });
     }
@@ -505,7 +506,7 @@ function updateToolBadges() {
     setB('bag', seedsInInv().reduce((s, x) => s + x.n, 0));
     setB('keyring', Object.entries(G.inv).filter(([k]) => k.startsWith('key:')).reduce((s, [, n]) => s + n, 0));
   } else if (G.mode === 'visit' && G.visit) {
-    setB('water', G.visit.limits.watersLeft); setB('toss', G.visit.limits.tossedHere ? 0 : G.visit.limits.tossesLeft);
+    setB('water', G.visit.limits.clanmate ? '∞' : G.visit.limits.watersLeft); setB('toss', G.visit.limits.tossedHere ? 0 : G.visit.limits.tossesLeft);
   }
 }
 function onTool(t) {

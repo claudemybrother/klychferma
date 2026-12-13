@@ -61,6 +61,7 @@ async function track(q, p, type, n = 1) {
   if (!p || !n) return;
   await require('./achievements').bump(q, p, type, n);      // счётчики достижений
   if (type.includes(':')) return;                             // детальные счётчики (sell:domofon …) — только для достижений
+  await require('./clans').onTrack(q, p, type, n);           // очки и задания недели связки
   await ensureQuests(q, p);
   const rows = await q('SELECT slot, qid, progress FROM quests WHERE player_id=$1 AND day=$2 AND claimed=0', [p.id, dayOf()]);
   for (const r of rows.rows) {

@@ -149,8 +149,9 @@ const RANK = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
   ok(!r.ok, 'декор на участок огорода не поставить: ' + r.error);
   r = await api(C2, '/api/decor/place', { item: 'bench', x: 30, y: 25, rot: 0 });
   ok(!r.ok && /закрыта/.test(r.error), 'декор в закрытую зону не поставить: ' + r.error);
-  r = await api(C2, '/api/decor/place', { item: 'bench', x: 2, y: 8, rot: 0 });
-  ok(r.ok && r.state.decor.length === 1, 'скамейка поставлена');
+  // на газоне мог появиться случайный сундук — пробуем пару мест
+  for (const [x, y] of [[2, 8], [2, 10], [12, 18 - 1]]) { r = await api(C2, '/api/decor/place', { item: 'bench', x, y, rot: 0 }); if (r.ok) break; }
+  ok(r.ok && r.state.decor.length === 1, 'скамейка поставлена' + (r.ok ? '' : ': ' + r.error));
   r = await api(C2, '/api/plant', { plot: 999, seed: 'plain' });
   ok(!r.ok, 'несуществующая грядка: ' + r.error);
   s = await api(C2, '/api/state');
@@ -275,7 +276,95 @@ const RANK = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
   const cfg = await fetch(BASE + '/api/config').then(x => x.json());
   ok(cfg.donate.every(d => d.price >= 1 && d.price <= 13), 'все цены доната в пределах 1–13 голосов');
 
-section('Этап 5: достижения и медали');
+section('Этап 6: связки');
+  const K1 = await login('Глава ' + tag), K2 = await login('Боец ' + tag), K3 = await login('Новобранец ' + tag);
+  for (let i = 0; i < 3; i++) { await api(K1, '/api/dev/coins'); await api(K2, '/api/dev/coins'); await api(K3, '/api/dev/coins'); }
+  const k2id = (await api(K2, '/api/state')).me.id, k3id = (await api(K3, '/api/state')).me.id, k1id = (await api(K1, '/api/state')).me.id;
+  const cevil = '<img src=x onerror=alert(1)>Связка мечты и ещё длиннее';
+  r = await api(K1, '/api/clan/create', { name: cevil, icon: 'clan_crown', desc: 'Мы <b>лучшие</b>' });
+  let cv = await api(K1, '/api/clan');
+  ok(r.ok && cv.clan && cv.clan.role === 'head' && Array.from(cv.clan.name).length === 24 && cv.clan.name.startsWith('<img'), 'связка создана, название хранится как есть и обрезано до 24: ' + cv.clan.name);
+  const cid = cv.clan.id;
+  r = await api(K2, '/api/clan/create', { name: cevil.slice(0, 24) });
+  ok(!r.ok && /уже есть/.test(r.error), 'второе такое же название нельзя');
+  r = await api(K2, '/api/clan/request', { id: cid });
+  ok(r.ok && r.requested, 'Боец подал заявку');
+  cv = await api(K1, '/api/clan');
+  ok(cv.clan.requests.some(x => x.id === k2id), 'глава видит заявку');
+  r = await api(K1, '/api/clan/answer', { player: k2id, accept: true });
+  ok(r.ok && r.joined, 'глава принял Бойца');
+  r = await api(K1, '/api/clan/invite', { player: k3id });
+  ok(r.ok && r.invited, 'глава пригласил Новобранца');
+  cv = await api(K3, '/api/clan');
+  ok(cv.invites.some(x => x.clan === cid), 'Новобранец видит приглашение');
+  r = await api(K3, '/api/clan/request', { id: cid });
+  ok(r.ok && r.joined, 'Новобранец принял приглашение');
+  r = await api(K2, '/api/clan/kick', { player: k3id });
+  ok(!r.ok, 'участник не может выгонять');
+  // склад
+  await api(K2, '/api/dev/give', { item: 'seed:night', qty: 10 });
+  r = await api(K2, '/api/clan/put', { item: 'seed:night', qty: 10 });
+  ok(r.ok && !r.state.inventory['seed:night'], 'Боец положил 10 ночных семян на склад');
+  r = await api(K2, '/api/clan/put', { item: 'decor:fountain', qty: 1 });
+  ok(!r.ok, 'декор на склад не положить');
+  r = await api(K3, '/api/clan/take', { item: 'seed:night', qty: 6 });
+  ok(!r.ok && /не больше 5/.test(r.error), 'участник берёт не больше 5 предметов в сутки: ' + r.error);
+  r = await api(K3, '/api/clan/take', { item: 'seed:night', qty: 5 });
+  ok(r.ok && r.state.inventory['seed:night'] === 5, 'Новобранец взял 5');
+  r = await api(K1, '/api/clan/take', { item: 'seed:night', qty: 5 });
+  ok(r.ok, 'глава берёт без лимита');
+  r = await api(K1, '/api/clan/put', { item: 'coins', qty: 500 });
+  cv = await api(K1, '/api/clan');
+  ok(cv.clan.coins === 500 && cv.clan.log.filter(l => l.action === 'put' || l.action === 'take').length === 4, 'казна 500, журнал склада: ' + cv.clan.log.slice(0, 5).map(l => l.who.split(' ')[0] + ' ' + l.action + ' ' + l.item + '×' + l.qty).join('; '));
+  // свои по связке: полив без лимита, красть нельзя
+  await api(K2, '/api/buy-seed', { seed: 'plain', qty: 4 });
+  for (let i = 0; i < 4; i++) await api(K2, '/api/plant', { plot: i, seed: 'plain' });
+  let fv = await api(K1, '/api/farm', { id: k2id });
+  ok(fv.limits.clanmate && fv.limits.stealUsed && fv.owner.clan && fv.owner.clan.id === cid, 'на ферме соплеменника: «своя связка», подпись связки у хозяина');
+  await api(K2, '/api/dev/ripen');
+  r = await api(K1, '/api/visit/steal', { id: k2id, plot: 0 });
+  ok(!r.ok && /своих/.test(r.error), 'у своих красть нельзя: ' + r.error);
+  // задания и очки недели
+  cv = await api(K1, '/api/clan');
+  ok(cv.clan.quests.length === 3, 'задания недели: ' + cv.clan.quests.map(x => x.text).join('; '));
+  await api(K2, '/api/harvest', { plot: 0 });
+  cv = await api(K1, '/api/clan');
+  ok(cv.clan.points > 0 && cv.rating.some(x => x.id === cid), 'очки недели за действия участников: ' + cv.clan.points + ', связка в рейтинге');
+  const q0 = cv.clan.quests[0];
+  r = await api(K1, '/api/clan/claim', { id: q0.id });
+  ok(!r.ok, 'невыполненное задание не забрать');
+  await api(K1, '/api/dev/clanquest', { id: q0.id });
+  r = await api(K1, '/api/clan/claim', { id: q0.id });
+  ok(!r.ok && /хотя бы 24/.test(r.error), 'только вступившим награду не дают: ' + r.error);
+  await api(K1, '/api/dev/clanjoined', { ms: 25 * 3600e3 });
+  r = await api(K1, '/api/clan/claim', { id: q0.id });
+  ok(r.ok && r.coins > 0, 'задание недели выполнено — глава забрал награду: +' + r.coins);
+  r = await api(K1, '/api/clan/claim', { id: q0.id });
+  ok(!r.ok, 'второй раз не забрать');
+  // полив соплеменнику без дневного лимита
+  await api(K1, '/api/dev/usewater', { n: 20 });             // дневной лимит полива чужих грядок исчерпан
+  await api(K2, '/api/harvest', { plot: 1 });
+  await api(K2, '/api/buy-seed', { seed: 'plain', qty: 1 });
+  await api(K2, '/api/plant', { plot: 1, seed: 'plain' });
+  r = await api(K1, '/api/visit/water', { id: k2id, plot: 1 });
+  ok(r.ok, 'лимит полива исчерпан, но соплеменнику полить можно' + (r.ok ? '' : ': ' + r.error));
+  r = await api(K1, '/api/visit/water', { id: (await api(A, '/api/state')).me.id, plot: 0 });
+  ok(!r.ok && /кончилась/.test(r.error), 'чужому (не из связки) — уже нельзя: ' + r.error);
+  // выход и передача
+  r = await api(K1, '/api/clan/leave');
+  ok(!r.ok && /передай/.test(r.error), 'глава не уходит, пока есть участники');
+  r = await api(K1, '/api/clan/transfer', { player: k2id });
+  ok(r.ok, 'главенство передано Бойцу');
+  r = await api(K2, '/api/clan/kick', { player: k3id });
+  ok(r.ok, 'новый глава выгнал Новобранца');
+  r = await api(K1, '/api/clan/leave');
+  ok(r.ok && r.left, 'бывший глава вышел');
+  r = await api(K2, '/api/clan/leave');
+  ok(r.ok && r.disbanded, 'последний вышел — связка распалась');
+  const srch = await api(K3, '/api/clan/search', { q: '' });
+  ok(!srch.clans.some(c => c.id === cid), 'распавшейся связки нет в поиске');
+
+  section('Этап 5: достижения и медали');
   const Ac = await login('Медалист ' + tag), Ob = await login('Зритель ' + tag);
   await api(Ac, '/api/dev/coins');
   await api(Ac, '/api/buy-seed', { seed: 'plain', qty: 1 });
@@ -338,7 +427,8 @@ section('Этап 5: достижения и медали');
   ok(r.merchant.here && r.merchant.offers.length === 3 && r.merchant.until > Date.now(), 'пришёл торговец: ' + r.merchant.offers.map(o => o.label + ' за ' + o.price).join('; '));
   const coins0 = (await api(Wp, '/api/state')).me.coins, off = r.merchant.offers[0];
   r = await api(Wp, '/api/merchant/buy', { idx: 0 });
-  ok(r.ok && r.state.me.coins === coins0 - off.price && r.state.merchant.offers[0].left === 0, 'купил у торговца «' + off.label + '»');
+  ok(r.ok && r.price === off.price && r.state.me.coins <= coins0 - off.price + 50 && r.state.merchant.offers[0].left === 0,   // +50: гном мог сразу собрать урожай
+     'купил у торговца «' + off.label + '»');
   r = await api(Wp, '/api/merchant/buy', { idx: 0 });
   ok(!r.ok, 'второй раз то же предложение не купить');
   r = await api(Wp, '/api/merchant/buy', { idx: 7 });

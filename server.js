@@ -93,6 +93,7 @@ async function handleApi(req, res, url) {
     p.seen = Date.now();
     if (Number.isInteger(body.tz) && Math.abs(body.tz) <= 840) p.tz = body.tz;   // часовой пояс игрока (минуты к UTC) — для ночных семян
     const lvl0 = p.level;
+    await require('./src/clans').warm(q);       // кэш названий связок для подписей у аватаров
     const o = await h(q, p, body, ctx);
     // после любого действия: награда за приглашение (если дорос) и предложения «похвастаться» (создаёт сервер)
     const Social = require('./src/social');
