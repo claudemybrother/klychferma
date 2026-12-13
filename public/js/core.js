@@ -43,11 +43,27 @@ const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const n1 = n % 10; retur
 // ---------- сеть ----------
 let TOKEN = store.get('kf_token', '');
 const TZ = -new Date().getTimezoneOffset();
+// Render отвечает 502/503/504, пока сервер просыпается или перезапускается после обновления —
+// запрос до игры при этом не дошёл, поэтому его можно спокойно повторить (до ~70 с).
+// Обрыв сети повторяем только для запросов, которые ничего не меняют (вход и состояние).
+const RETRY_SAFE = new Set(['/api/state', '/api/login', '/api/weather', '/api/fish/state', '/api/merchant', '/api/invite/info']);
+let onServerWait = null;          // показать «сервер просыпается…» (ставит загрузчик и игра)
 async function api(path, body = {}) {
-  let r;
-  try {
-    r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN }, body: JSON.stringify({ ...body, tz: TZ }) });
-  } catch (e) { throw Object.assign(new Error('Нет связи с сервером'), { net: true }); }
+  let r, waited = 0;
+  for (let i = 0; ; i++) {
+    let netErr = false;
+    try {
+      r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN }, body: JSON.stringify({ ...body, tz: TZ }) });
+    } catch (e) { netErr = true; }
+    const gateway = r && [502, 503, 504].includes(r.status) && !netErr;
+    if (!(gateway || (netErr && RETRY_SAFE.has(path))) || waited > 70e3) break;
+    const d = Math.min(8000, 1500 * (i + 1));
+    if (onServerWait) onServerWait(true);
+    await sleep(d); waited += d; r = null;
+  }
+  if (onServerWait) onServerWait(false);
+  if (!r) throw Object.assign(new Error('Нет связи с сервером'), { net: true });
+  if ([502, 503, 504].includes(r.status)) throw Object.assign(new Error('Сервер игры просыпается или обновляется — попробуй через минуту'), { status: r.status, net: true });
   let j = {}; try { j = await r.json(); } catch (e) {}
   if (r.status === 401 && path !== '/api/login') { TOKEN = ''; store.set('kf_token', ''); if (G.me) setTimeout(() => location.reload(), 1500); }
   if (!r.ok || j.ok === false) throw Object.assign(new Error(j.error || 'Ошибка ' + r.status), { status: r.status, data: j });

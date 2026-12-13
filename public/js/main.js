@@ -6,8 +6,14 @@ function setBar(k, text) { $('lbar').querySelector('b').style.width = Math.round
 async function boot() {
   applyTod();
   setBar(0.05, 'Точим заготовки…');
-  try { CFG = await fetch('/api/config').then(r => r.json()); }
-  catch (e) { $('ltext').textContent = 'Сервер не отвечает. Обнови страницу.'; return; }
+  // конфиг: сервер мог только проснуться — ждём до ~70 с
+  for (let i = 0; !CFG; i++) {
+    try { const r = await fetch('/api/config'); if (r.ok) CFG = await r.json(); } catch (e) {}
+    if (CFG) break;
+    if (i >= 12) { $('ltext').textContent = 'Сервер не отвечает. Обнови страницу через минуту.'; return; }
+    setBar(0.05, 'Сервер просыпается, подожди немного…'); await sleep(Math.min(8000, 1500 * (i + 1)));
+  }
+  onServerWait = on => { const l = $('loader'); if (l && l.style.display !== 'none') { if (on) $('ltext').textContent = 'Сервер просыпается, подожди немного…'; } else if (on && !onServerWait.t) { onServerWait.t = 1; toast('Связь с сервером прервалась — переподключаемся…', { ms: 3000 }); setTimeout(() => { onServerWait.t = 0; }, 8000); } };
   KEY = Object.fromEntries(CFG.keys.map(k => [k.id, k]));
   document.documentElement.style.setProperty('--cursor', `url(${spr('cursor_hand')}) 9 3, pointer`);
   const logoFile = CFG.sprites.logo || 'logo.svg';
@@ -36,7 +42,7 @@ async function auth() {
       const r = await api('/api/login', { mid: ku.marketing_id, name: ku.name && ku.name.full, av: ku.ava });
       TOKEN = r.token; store.set('kf_token', TOKEN);
       return enter(await api('/api/state'));
-    } catch (e) { return showLogin(e.message, false); }
+    } catch (e) { if (e.net) { $('ltext').textContent = 'Сервер просыпается, пробуем ещё…'; return setTimeout(auth, 4000); } return showLogin(e.message, false); }
   }
   if (CFG.devAuth) return showLogin('Режим разработки: войди под любым именем.', true);
   showLogin('Открой «Ключевой огород» в приложениях Калтента — там вход происходит сам.', false);
