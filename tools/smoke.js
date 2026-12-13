@@ -276,7 +276,49 @@ const RANK = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
   const cfg = await fetch(BASE + '/api/config').then(x => x.json());
   ok(cfg.donate.every(d => d.price >= 1 && d.price <= 13), 'все цены доната в пределах 1–13 голосов');
 
-section('Этап 6: связки');
+section('Этап 7: «Ферма недели»');
+  const Fa = await login('Красавица ' + tag), Fb = await login('Середнячок ' + tag), Fl = [];
+  for (let i = 0; i < 4; i++) { const t = await login('Лайкер' + i + ' ' + tag); await api(t, '/api/dev/coins'); Fl.push(t); }
+  const faId = (await api(Fa, '/api/state')).me.id, fbId = (await api(Fb, '/api/state')).me.id;
+  r = await api(Fb, '/api/farmweek/like', { id: faId });
+  ok(!r.ok && /уровня/.test(r.error), 'новичок (1 ур.) лайкать не может: ' + r.error);
+  r = await api(Fl[0], '/api/farmweek/like', { id: (await api(Fl[0], '/api/state')).me.id });
+  ok(!r.ok, 'свою ферму не лайкнуть');
+  for (const t of Fl) await api(t, '/api/farmweek/like', { id: faId });
+  r = await api(Fl[0], '/api/farmweek/like', { id: faId });
+  ok(!r.ok && /уже/.test(r.error), 'дважды одну ферму за неделю — нельзя');
+  r = await api(Fl[0], '/api/farmweek/like', { id: fbId });
+  ok(r.ok && r.left === 1, 'второй лайк — другой ферме, осталось ' + r.left);
+  const extra = [await login('Ещё1 ' + tag), await login('Ещё2 ' + tag)];
+  for (const t of extra) { await api(t, '/api/dev/coins'); await api(Fl[0], '/api/farmweek/like', { id: (await api(t, '/api/state')).me.id }); }
+  const extra3 = await login('Ещё3 ' + tag);
+  r = await api(Fl[0], '/api/farmweek/like', { id: (await api(extra3, '/api/state')).me.id });
+  ok(!r.ok && /кончились/.test(r.error), 'больше 3 лайков в неделю нельзя: ' + r.error);
+  let fwv = await api(Fl[1], '/api/farm', { id: faId });
+  ok(fwv.fw && fwv.fw.likes === 4 && fwv.fw.liked, 'в гостях видно лайки фермы (4) и что ты уже лайкнул');
+  fwv = await api(Fa, '/api/farmweek');
+  ok(fwv.top[0].id === faId && fwv.top[0].likes === 4 && fwv.myLikes === 4, 'Красавица лидирует в текущей неделе: ' + fwv.top.map(x => x.name.split(' ')[0] + ' ' + x.likes).join(', '));
+  // неделя закончилась (перематываем лайки на прошлую неделю) — итоги подводит первый же запрос
+  await api(Fa, '/api/dev/fwshift');
+  r = await api(Fa, '/api/state');
+  const fwk = fwv.week - 1;
+  ok(r.inventory['decor:cup:' + fwk] === 1, 'победитель получил кубок с номером недели: decor:cup:' + fwk);
+  ok(r.brags && r.brags.some(b => b.event === 'farmweek'), 'победителю предложено похвастаться');
+  r = await api(Fa, '/api/state');
+  ok(!r.brags || !r.brags.some(b => b.event === 'farmweek'), 'предложение показывается один раз');
+  fwv = await api(Fb, '/api/farm', { id: faId });
+  ok(fwv.owner.title && fwv.owner.title.id === 'farmweek' && fwv.owner.title.frame === 'frame_farmweek', 'у победителя титул «Ферма недели» на неделю');
+  fwv = await api(Fb, '/api/farmweek');
+  ok(fwv.hall[0] && fwv.hall[0].player.id === faId && fwv.hall[0].likes === 4 && fwv.hall[0].label.n > 0, 'Зал славы: неделя ' + fwv.hall[0].label.n + ' — ' + fwv.hall[0].player.name);
+  r = await api(Fa, '/api/decor/place', { item: 'cup:' + fwk, x: 2, y: 10, rot: 0 });
+  if (!r.ok) r = await api(Fa, '/api/decor/place', { item: 'cup:' + fwk, x: 4, y: 12, rot: 0 });
+  ok(r.ok && r.state.decor.some(d => d.item === 'cup:' + fwk), 'кубок поставлен на ферму');
+  r = await api(Fa, '/api/decor/place', { item: 'cup:' + (fwk + 5), x: 2, y: 11, rot: 0 });
+  ok(!r.ok, 'чужой/несуществующий кубок не поставить');
+  r = await api(Fb, '/api/state');
+  ok(!r.inventory['decor:cup:' + fwk], 'второе место кубка не получило');
+
+  section('Этап 6: связки');
   const K1 = await login('Глава ' + tag), K2 = await login('Боец ' + tag), K3 = await login('Новобранец ' + tag);
   for (let i = 0; i < 3; i++) { await api(K1, '/api/dev/coins'); await api(K2, '/api/dev/coins'); await api(K3, '/api/dev/coins'); }
   const k2id = (await api(K2, '/api/state')).me.id, k3id = (await api(K3, '/api/state')).me.id, k1id = (await api(K1, '/api/state')).me.id;

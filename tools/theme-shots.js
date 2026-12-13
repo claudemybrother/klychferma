@@ -18,7 +18,7 @@ const api = async (t, p, b = {}) => (await fetch(BASE + p, { method: 'POST', hea
   const b = await chromium.launch();
   for (const [w, h] of [[360, 740], [800, 600], [1280, 800]]) {
     const ctx = await b.newContext({ viewport: { width: w, height: h } });
-    await ctx.addInitScript(t => { localStorage.setItem('kf_token', JSON.stringify(t)); localStorage.setItem('kf_news_v3', 'true'); localStorage.setItem('kf_music', 'false'); }, token);
+    await ctx.addInitScript(t => { localStorage.setItem('kf_token', JSON.stringify(t)); localStorage.setItem('kf_news_v4', 'true'); localStorage.setItem('kf_music', 'false'); }, token);
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.goto(BASE + '/?tod=day');
     await p.waitForFunction(() => typeof G !== 'undefined' && G.me && document.getElementById('loader').style.display === 'none');

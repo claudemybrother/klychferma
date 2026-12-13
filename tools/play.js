@@ -21,7 +21,7 @@ async function api(token, p, body = {}) {
 
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } });
-  await ctx.addInitScript(t => { localStorage.setItem('kf_token', JSON.stringify(t)); localStorage.setItem('kf_news_v3', 'true'); }, token);
+  await ctx.addInitScript(t => { localStorage.setItem('kf_token', JSON.stringify(t)); localStorage.setItem('kf_news_v4', 'true'); }, token);
   const page = await ctx.newPage();
   const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (/^TAP|^EXC|^EV/.test(m.text())) console.log('   ', m.text()); });
   await page.goto(BASE + '/?tod=day');

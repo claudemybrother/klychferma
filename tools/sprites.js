@@ -724,6 +724,23 @@ S.clan_drop = shield(PAL.water, toon(P('M32 16C40 28 46 36 46 44C46 52 40 58 32 
 S.clan_star = shield(PAL.wood, toon(P('M32 16L37 28L50 29L40 38L43 51L32 44L21 51L24 38L14 29L27 28Z'), PAL.yellow, { sw: 3.5 }));
 S.clan_gear = shield(PAL.steel, toon(P(Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; const x = 32 + Math.cos(a) * 16, y = 38 + Math.sin(a) * 16; return `M${x - 4} ${y - 4}H${x + 4}V${y + 4}H${x - 4}Z`; }).join('') + circ(32, 38, 13) + circ(32, 38, 5)), PAL.brass, { sw: 3 }));
 
+
+// ======================= «ФЕРМА НЕДЕЛИ»: кубок и рамка победителя =======================
+S.decor_cup = svg(64, 112, shadow(32, 106, 22, 5) + toon(P('M14 86H50V104H14Z'), { base: '#8a5a3a', shade: '#5a3520' }, { sw: 4 }) +
+  `<rect x="20" y="90" width="24" height="10" rx="2" fill="#ffd23d" stroke="${OL}" stroke-width="2"/>` +
+  toon(P('M28 70H36V86H28Z') + P('M22 84H42V90H22Z'), PAL.gold, { sw: 3.5 }) +
+  toon(P('M14 24H50V40Q50 70 32 72Q14 70 14 40Z'), PAL.gold, { sw: 4.5 }) +
+  line('M14 32Q2 32 4 44Q6 54 18 54', OL, 6) + line('M14 32Q2 32 4 44Q6 54 18 54', '#ffd23d', 3) +
+  line('M50 32Q62 32 60 44Q58 54 46 54', OL, 6) + line('M50 32Q62 32 60 44Q58 54 46 54', '#ffd23d', 3) +
+  `<g transform="translate(20 30) scale(.25)">${toon(P(circ(48, 26, 18) + circ(48, 26, 7)) + P('M43 44H53V90H43Z') + P('M53 66H66V74H53Z'), PAL.white, { sw: 8 })}</g>` +
+  hl('M20 30C22 28 24 28 26 28C24 36 23 46 24 56C20 50 19 40 20 30Z', .55) + sparkle(54, 16, 6) + sparkle(10, 20, 4));
+S.frame_farmweek = svg(128, 128,
+  `<defs><mask id="fw"><rect width="128" height="128" fill="#fff"/><circle cx="64" cy="74" r="40" fill="#000"/></mask></defs>` +
+  `<g mask="url(#fw)">` + toon(P(circ(64, 74, 47)), { base: '#7fd157', shade: '#3f9a35' }, { sw: 4 }) + `</g>` + `<circle cx="64" cy="74" r="40" fill="none" stroke="${OL}" stroke-width="3.5"/>` +
+  Array.from({ length: 10 }, (_, i) => { const a = (150 + i * 24) * Math.PI / 180, x = 64 + Math.cos(a) * 44, y = 74 + Math.sin(a) * 44; return `<circle cx="${x}" cy="${y}" r="4" fill="${['#ee5a43', '#ffd23d', '#a36cf0', '#4a8fe0'][i % 4]}" stroke="${OL}" stroke-width="1.5"/>`; }).join('') +
+  `<g transform="translate(46 0) scale(.56)">` + toon(P('M14 24H50V40Q50 62 32 64Q14 62 14 40Z') + P('M28 62H36V70H28Z') + P('M20 68H44V76H20Z'), PAL.gold, { sw: 6 }) + `</g>` +
+  sparkle(36, 16, 5) + sparkle(94, 14, 6));
+
 // «Ключ дружбы» — награда за приглашённого друга: ключ с бородкой-сердцем на постаменте
 S.decor_friendship = svg(64, 96, shadow(32, 90, 22, 5) + toon(P('M12 66H52V88H12Z'), { base: '#e8a0c0', shade: '#b06088' }, { sw: 4 }) + line('M14 72H50', '#fff', 2) +
   `<g transform="translate(10 -2) scale(.46)">` + toon(P('M48 46C26 34 14 24 14 14C14 6 20 2 27 2C34 2 40 6 48 14C56 6 62 2 69 2C76 2 82 6 82 14C82 24 70 34 48 46Z') + P('M44 40H52V128H44Z') + P('M52 104H66V128H52Z'), PAL.gold, { sw: 8 }) +

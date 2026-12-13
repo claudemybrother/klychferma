@@ -128,7 +128,7 @@ Eng.onTap = hit => {
     if (o.action && G.mode === 'home') return enqueue({ key: 'obj:' + o.id, cells: Eng.footprint({ w: o.w, h: o.h }, o.x, o.y, 0), icon: o.sprite, run: () => ObjectActions[o.action]() });
     if (o.action) return toast('Это хозяйство соседа');
   }
-  if (hit.type === 'decor') { const it = Eng.decorItem(hit.decor.item); return floatText(it ? it.name : 'Декор', { x: hit.sx, y: hit.sy }); }
+  if (hit.type === 'decor') return floatText(decorName(hit.decor.item), { x: hit.sx, y: hit.sy });
   if (hit.type === 'soil' && G.mode === 'home') return onSoilTap(hit.tx, hit.ty);
   // просто земля — идём туда
   cancelQueue();
@@ -373,7 +373,7 @@ const Build = {
     const b = $('buildBar'), inv = this.decorInv();
     const placing = this.sel || this.moving || this.movingPlot !== null;
     const selD = Eng.selDecor && G.decor.find(d => d.id === Eng.selDecor);
-    b.innerHTML = `<div class="bb-items">${inv.map(d => { const it = Eng.decorItem(d.id); return it ? `<div class="seed${this.sel === d.id ? ' sel' : ''}" data-d="${d.id}">${img(it.sprites[0])}<div class="n">${esc(it.name)}</div><span class="cnt ot">${d.n}</span></div>` : ''; }).join('') ||
+    b.innerHTML = `<div class="bb-items">${inv.map(d => { const it = Eng.decorItem(d.id); return it ? `<div class="seed${this.sel === d.id ? ' sel' : ''}" data-d="${d.id}">${img(it.sprites[0])}<div class="n">${esc(decorName(d.id))}</div><span class="cnt ot">${d.n}</span></div>` : ''; }).join('') ||
       '<div class="empty" style="padding:6px">Склад декора пуст — загляни в магазин</div>'}</div>
       <div class="bb-act">${placing ? `<button class="btn small blue" data-rot>⟳ Повернуть</button><button class="btn small${this.at && Eng.ghost && Eng.ghost.ok ? '' : ' off'}" data-ok>✔ Поставить</button><button class="btn small red" data-cancel>✕</button>` :
         selD ? `<button class="btn small blue" data-rot2>⟳</button><button class="btn small gold" data-move>Перенести</button><button class="btn small wood" data-store>В склад</button>` :

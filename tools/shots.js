@@ -32,7 +32,7 @@ async function api(token, p, body = {}) {
   const sizes = [[360, 740], [800, 600], [1280, 800]];
   for (const [w, h] of sizes) for (const tod of ['day', 'night']) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: w < 500 });
-    await ctx.addInitScript(t => { localStorage.setItem('kf_token', JSON.stringify(t)); localStorage.setItem('kf_news_v3', 'true'); }, token);
+    await ctx.addInitScript(t => { localStorage.setItem('kf_token', JSON.stringify(t)); localStorage.setItem('kf_news_v4', 'true'); }, token);
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));

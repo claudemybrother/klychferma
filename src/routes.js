@@ -9,6 +9,7 @@ const Mini = require('./minigames');
 const Weather = require('./weather');
 const Ach = require('./achievements');
 const Clans = require('./clans');
+const FW = require('./farmweek');
 const withState = f => async (q, p, b) => ({ ...(await f(q, p, b)), state: await G.fullState(q, p) });
 
 const routes = {
@@ -77,7 +78,10 @@ const routes = {
   '/api/journal':      async (q, p) => ({ events: await G.journal(q, p) }),
   '/api/top':          async (q, p, b) => ({ top: await G.top(q, b.by === 'collection' ? 'collection' : 'level') }),
   '/api/neighbors':    (q, p, b, ctx) => G.neighbors(q, p, ctx.friendKids),
-  '/api/farm':         async (q, p, b) => { const f = await G.farmOf(q, p, b.id); Lying.markPresence(p.id, f.owner.id); return f; },
+  '/api/farm':         async (q, p, b) => { const f = await G.farmOf(q, p, b.id); Lying.markPresence(p.id, f.owner.id); f.fw = await FW.forVisit(q, p, f.owner.id); return f; },
+  // «Ферма недели»
+  '/api/farmweek':      (q, p) => FW.view(q, p),
+  '/api/farmweek/like': (q, p, b) => FW.like(q, p, b.id),
   // «Лежал ключ»
   '/api/lying/active': async (q, p, b, ctx) => ({ events: await Lying.active(q, p, ctx.friendKids) }),
   '/api/lying/claim':  async (q, p, b) => ({ ...(await Lying.claim(q, p, b.id)), me: await G.meView(q, p) }),
@@ -123,6 +127,7 @@ if (process.env.DEV_AUTH === '1') {
   routes['/api/dev/weather'] = async (q, p, b) => { Weather._force(b.id); return { weather: Weather.weatherView() }; };
   routes['/api/dev/merchant'] = async (q, p, b) => { Weather._forceVisit(b.on !== false); return { merchant: await Weather.merchantView(q, p) }; };
   routes['/api/dev/clanquest'] = async (q, p, b) => { const cid = (await q('SELECT clan_id FROM clan_members WHERE player_id=$1', [p.id])).rows[0].clan_id; await q('INSERT INTO clan_quests(clan_id,week,qid,progress) VALUES($1,$2,$3,99999) ON CONFLICT(clan_id,week,qid) DO UPDATE SET progress=99999', [cid, Clans.weekNum(), String(b.id)]); return {}; };
+  routes['/api/dev/fwshift'] = async q => { await q('UPDATE farm_likes SET week = week - 1'); return {}; };    // «перемотать» лайки на прошлую неделю
   routes['/api/dev/usewater'] = async (q, p, b) => { for (let i = 0; i < (Number(b.n) || 0); i++) await q('INSERT INTO actions(actor,target,type,day,at) VALUES($1,0,$2,$3,$4)', [p.id, 'water', G.dayNum(), Date.now()]); return {}; };
   routes['/api/dev/clanjoined'] = async (q, p, b) => { await q('UPDATE clan_members SET joined = joined - $2 WHERE player_id=$1', [p.id, Number(b.ms) || 0]); return {}; };
   routes['/api/dev/quest'] = async (q, p) => { await Mech.questList(q, p); await q('UPDATE quests SET progress=99 WHERE player_id=$1 AND day=$2 AND slot=0', [p.id, G.dayNum()]); return { ok: true }; };

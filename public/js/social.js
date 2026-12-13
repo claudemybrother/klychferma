@@ -12,8 +12,9 @@ function onBrags(list) {
   for (const o of list || []) bragSeen.add(o.id);
   for (const o of best) {
     queueReward(done => {
-      const icon = o.data && o.data.key && KEY[o.data.key] ? keySpr(o.data.key) : o.event === 'level' ? 'star' : 'app_icon';
+      const icon = o.data && o.data.key && KEY[o.data.key] ? keySpr(o.data.key) : o.event === 'level' ? 'star' : o.event === 'farmweek' ? 'decor_cup' : o.event === 'medal' ? 'medal_gold' : 'app_icon';
       const m = modal(BRAG_TITLE[o.event] || 'Есть чем похвастаться', { width: 380, onClose: done, body: `<div class="reward">${img(icon, '', 'style="width:90px;height:90px"')}
+        ${o.event === 'farmweek' ? `<p><b>Твоя ферма победила в неделе №${(o.data && o.data.n) || ''}!</b><br>Кубок с номером недели — на складе декора («Стройка»), титул «Ферма недели» — на ${CFG.farmweek.titleDays} дней, +${CFG.farmweek.reward.coins} монет.</p>` : ''}
         <p>Похвастаться на стене? Друзья увидят пост со ссылкой на игру.</p>
         <div style="display:flex;gap:8px;justify-content:center"><button class="btn wood" data-no>Не сейчас</button><button class="btn gold" data-yes>📣 Похвастаться</button></div></div>` });
       m.body.querySelector('[data-no]').onclick = () => { Sound.play('click'); m.close(); };

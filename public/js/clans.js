@@ -87,7 +87,7 @@ function renderClan(t, m) {
   }
   if (t === 'rating') {
     const n = el('div', 'note'); n.style.textAlign = 'center';
-    n.textContent = `Рейтинг недели (до ${new Date(CL.weekEnds).toLocaleString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}). Очки — за урожай, полив соседям, сундуки, рыбалку.`;
+    n.textContent = `Рейтинг недели (до ${new Date(CL.weekEnds).toLocaleString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Novosibirsk' })} по Новосибирску). Очки — за урожай, полив соседям, сундуки, рыбалку.`;
     b.appendChild(n);
     const list = el('div', 'list'); b.appendChild(list);
     if (!CL.rating.length) { const e = el('div', 'empty'); e.textContent = 'На этой неделе ещё никто не набрал очков'; list.appendChild(e); }

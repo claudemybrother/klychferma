@@ -220,6 +220,7 @@ const trinketsOf = p => { try { return JSON.parse(p.trinkets || '[]'); } catch (
 function titleOf(p, now = Date.now()) {
   const T = require('./config/titles').TITLES;
   if (p.frame_until > now) return { id: 'month', name: T.month.name, frame: T.month.frame };
+  if (p.fw_until > now) return { id: 'farmweek', name: T.farmweek.name, frame: T.farmweek.frame };   // победитель «Фермы недели» — на неделю
   const sel = p.title_sel && T[p.title_sel];      // титул за достижения, выбранный игроком
   if (sel && jsonList(p.titles).includes(p.title_sel)) return { id: p.title_sel, name: sel.name, frame: sel.frame };
   return null;
@@ -235,7 +236,7 @@ function nextParcelInfo(p) {
 }
 async function meView(q, p, now = Date.now()) {
   const li = levelInfo(p.xp);
-  const unread = await q(`SELECT COUNT(*) AS n FROM events WHERE owner=$1 AND seen=0 AND type IN ('water','steal','toss','raise','trade','trade_ok','trade_no','gift','lying','invite','clan')`, [p.id]);
+  const unread = await q(`SELECT COUNT(*) AS n FROM events WHERE owner=$1 AND seen=0 AND type IN ('water','steal','toss','raise','trade','trade_ok','trade_no','gift','lying','invite','clan','like','farmweek')`, [p.id]);
   return {
     ...publicPlayer(p, now), kid: p.kid, coins: p.coins, xp: p.xp, levelStart: li.start, levelNext: li.next,
     plots: Number((await q('SELECT COUNT(*) AS n FROM plots WHERE player_id=$1', [p.id])).rows[0].n), plotLimit: plotLimit(p), plotsPaid: p.plots_paid,
@@ -248,6 +249,8 @@ async function collectionOf(q, pid) {
   const r = await q('SELECT key, count, first_at FROM collection WHERE player_id=$1', [pid]);
   return Object.fromEntries(r.rows.map(x => [x.key, { count: Number(x.count), first: Number(x.first_at) }]));
 }
+// декор с вариантом: «cup:57» — кубок фермы недели №57 (вид — по базовому id)
+const decorDef = item => DECOR_BY_ID[String(item || '').split(':')[0]];
 async function decorOf(q, pid) {
   const r = await q('SELECT id, item, x, y, rot FROM decor WHERE player_id=$1 ORDER BY id', [pid]);
   return r.rows.map(d => ({ id: Number(d.id), item: d.item, x: Number(d.x), y: Number(d.y), rot: Number(d.rot) }));
@@ -419,7 +422,7 @@ async function occupancy(q, pid, { exceptPlot = null, exceptDecor = null } = {})
   const dr = await q('SELECT id, item, x, y, rot FROM decor WHERE player_id=$1', [pid]);
   for (const d of dr.rows) {
     if (Number(d.id) === exceptDecor) continue;
-    const it = DECOR_BY_ID[d.item]; if (!it) continue;
+    const it = decorDef(d.item); if (!it) continue;
     const [w, h] = Number(d.rot) % 2 ? [it.h, it.w] : [it.w, it.h];
     for (let y = Number(d.y); y < Number(d.y) + h; y++) for (let x = Number(d.x); x < Number(d.x) + w; x++) busy.set(x + ',' + y, 'decor');
   }
@@ -486,18 +489,19 @@ async function buyDecor(q, p, item, qty) {
   return { item: it.id, qty, cost: it.price * qty };
 }
 async function placeDecor(q, p, item, x, y, rot) {
-  const it = DECOR_BY_ID[item]; if (!it) fail('Нет такого декора');
+  item = String(item || '');
+  const it = decorDef(item); if (!it || !/^[a-z_]+(:\d+)?$/.test(item)) fail('Нет такого декора');
   x = int(x); y = int(y); rot = ((int(rot) || 0) % 4 + 4) % 4;
-  if (await invGet(q, p.id, 'decor:' + it.id) < 1) fail('Этого декора нет на складе');
+  if (await invGet(q, p.id, 'decor:' + item) < 1) fail('Этого декора нет на складе');
   await checkDecorSpot(q, p, it, x, y, rot, null);
-  await invAdd(q, p.id, 'decor:' + it.id, -1);
-  const r = await q('INSERT INTO decor(player_id,item,x,y,rot,created) VALUES($1,$2,$3,$4,$5,$6) RETURNING id', [p.id, it.id, x, y, rot, Date.now()]);
+  await invAdd(q, p.id, 'decor:' + item, -1);
+  const r = await q('INSERT INTO decor(player_id,item,x,y,rot,created) VALUES($1,$2,$3,$4,$5,$6) RETURNING id', [p.id, item, x, y, rot, Date.now()]);
   return { id: Number(r.rows[0].id) };
 }
 async function moveDecor(q, p, id, x, y, rot) {
   const r = await q('SELECT * FROM decor WHERE id=$1 AND player_id=$2', [int(id), p.id]);
   if (!r.rows.length) fail('Нет такого декора');
-  const it = DECOR_BY_ID[r.rows[0].item];
+  const it = decorDef(r.rows[0].item);
   x = int(x); y = int(y); rot = ((int(rot) || 0) % 4 + 4) % 4;
   await checkDecorSpot(q, p, it, x, y, rot, int(id));
   await q('UPDATE decor SET x=$2, y=$3, rot=$4 WHERE id=$1', [int(id), x, y, rot]);
@@ -559,7 +563,7 @@ const toPlayer = r => r && ({
   ...r, id: Number(r.id), coins: Number(r.coins), xp: Number(r.xp), level: Number(r.level), plots_free: Number(r.plots_free), plots_paid: Number(r.plots_paid),
   tutorial: Number(r.tutorial), plants: Number(r.plants), harvests: Number(r.harvests), frame_until: Number(r.frame_until), grease_day: Number(r.grease_day),
   created: Number(r.created), seen: Number(r.seen), pity: Number(r.pity || 0), tz: Number(r.tz ?? 180), rate_raise: Number(r.rate_raise || 0), theme: r.theme || 'village', themes: r.themes || '["village"]', farm_sign: r.farm_sign || '',
-  invite_code: r.invite_code || null, invited_by: r.invited_by ? Number(r.invited_by) : null, invite_rewarded: Number(r.invite_rewarded || 0), brag_day: Number(r.brag_day || 0), brag_count: Number(r.brag_count || 0), medals: r.medals || '[]', titles: r.titles || '[]', title_sel: r.title_sel || null, clan_id: r.clan_id ? Number(r.clan_id) : null, parcels: r.parcels || '[0,1]', zones: r.zones || '[]', costume: r.costume || 'default',
+  invite_code: r.invite_code || null, invited_by: r.invited_by ? Number(r.invited_by) : null, invite_rewarded: Number(r.invite_rewarded || 0), brag_day: Number(r.brag_day || 0), brag_count: Number(r.brag_count || 0), medals: r.medals || '[]', titles: r.titles || '[]', title_sel: r.title_sel || null, clan_id: r.clan_id ? Number(r.clan_id) : null, fw_until: Number(r.fw_until || 0), parcels: r.parcels || '[0,1]', zones: r.zones || '[]', costume: r.costume || 'default',
   gnome_until: Number(r.gnome_until || 0), gnome_last: Number(r.gnome_last || 0), dig_at: Number(r.dig_at || 0), chest_at: Number(r.chest_at || 0), login_day: Number(r.login_day || 0), streak: Number(r.streak || 0), costumes: r.costumes || '["default"]',
 });
 async function getPlayer(q, id) {
@@ -678,7 +682,7 @@ async function freeLawnTile(q, owner, zoneId = null) {
 
 async function journal(q, p) {
   const r = await q(`SELECT e.id, e.type, e.data, e.at, e.seen, a.id AS aid, a.name, a.av FROM events e LEFT JOIN players a ON a.id=e.actor
-                     WHERE e.owner=$1 AND e.type IN ('water','steal','toss','raise','trade','trade_ok','trade_no','gift','lying','invite','clan') ORDER BY e.id DESC LIMIT 50`, [p.id]);
+                     WHERE e.owner=$1 AND e.type IN ('water','steal','toss','raise','trade','trade_ok','trade_no','gift','lying','invite','clan','like','farmweek') ORDER BY e.id DESC LIMIT 50`, [p.id]);
   await q(`UPDATE events SET seen=1 WHERE owner=$1 AND seen=0`, [p.id]);
   return r.rows.map(x => ({ id: Number(x.id), type: x.type, data: JSON.parse(x.data || '{}'), at: Number(x.at), unread: !Number(x.seen),
     actor: x.aid ? { id: Number(x.aid), name: x.name, av: x.av } : null }));

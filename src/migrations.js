@@ -23,6 +23,7 @@ require('./migrations/v9-minigames')(add);
 require('./migrations/v10-weather')(add);
 require('./migrations/v11-achievements')(add);
 require('./migrations/v12-clans')(add);
+require('./migrations/v13-farmweek')(add);
 
 async function tableExists(q, name) {
   const r = await q(`SELECT 1 FROM information_schema.tables WHERE table_name=$1`, [name]);

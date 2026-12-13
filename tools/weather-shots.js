@@ -15,7 +15,7 @@ const api = async (t, p, b = {}) => (await fetch(BASE + p, { method: 'POST', hea
   const shot = async (w, h, tod, theme, wx, name, js) => {
     await api(t, '/api/dev/weather', { id: wx });
     const ctx = await b.newContext({ viewport: { width: w, height: h } });
-    await ctx.addInitScript(t => { localStorage.setItem('kf_token', JSON.stringify(t)); localStorage.setItem('kf_news_v3', 'true'); localStorage.setItem('kf_invite_asked', 'true'); localStorage.setItem('kf_lp_help', 'true'); }, t);
+    await ctx.addInitScript(t => { localStorage.setItem('kf_token', JSON.stringify(t)); localStorage.setItem('kf_news_v4', 'true'); localStorage.setItem('kf_invite_asked', 'true'); localStorage.setItem('kf_lp_help', 'true'); }, t);
     const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
     for (let i = 0; i < 3; i++) { try { await p.goto(`${BASE}/?tod=${tod}`, { waitUntil: 'domcontentloaded' }); break; } catch (e) { if (i === 2) throw e; } }
     await p.waitForFunction(() => typeof G !== 'undefined' && G.me && document.getElementById('loader').style.display === 'none');

@@ -34,7 +34,7 @@ function publicConfig() {
       rustySellFactor: C.BALANCE.rustySellFactor, maxPaidPlots: C.BALANCE.maxPaidPlots,
       neighborWatersPerDay: C.BALANCE.neighborWatersPerDay, tossesPerDay: C.BALANCE.tossesPerDay },
     sprites: scan(path.join(PUBLIC, 'assets', 'sprites'), ['.png', '.webp', '.svg']),
-    themes: C.THEMES, signMax: C.FARM_SIGN_MAX, gameLink: require('./src/social').gameLink(), social: require('./src/config/social'), mini: require('./src/config/minigames'), wx: require('./src/config/weather'), titles: require('./src/config/titles').TITLES, ach: { tiers: require('./src/config/achievements').ACH_TIERS, max: require('./src/config/achievements').MEDALS_MAX, total: require('./src/config/achievements').ACHIEVEMENTS.length },
+    themes: C.THEMES, signMax: C.FARM_SIGN_MAX, gameLink: require('./src/social').gameLink(), social: require('./src/config/social'), mini: require('./src/config/minigames'), wx: require('./src/config/weather'), titles: require('./src/config/titles').TITLES, farmweek: require('./src/config/farmweek').FARMWEEK, ach: { tiers: require('./src/config/achievements').ACH_TIERS, max: require('./src/config/achievements').MEDALS_MAX, total: require('./src/config/achievements').ACHIEVEMENTS.length },
     themeAssets: Object.fromEntries(C.THEMES.map(t => [t.id, scan(path.join(PUBLIC, 'assets', 'themes', t.id), ['.png', '.webp', '.svg'])])),
     sfx: scan(path.join(PUBLIC, 'assets', 'sfx'), ['.ogg', '.mp3', '.wav']),
     devAuth: auth.DEV_AUTH, devPayments: pay.DEV, ovkUrl: ovk.OVK_URL,
@@ -94,12 +94,14 @@ async function handleApi(req, res, url) {
     if (Number.isInteger(body.tz) && Math.abs(body.tz) <= 840) p.tz = body.tz;   // часовой пояс игрока (минуты к UTC) — для ночных семян
     const lvl0 = p.level;
     await require('./src/clans').warm(q);       // кэш названий связок для подписей у аватаров
+    await require('./src/farmweek').finalize(q, p);   // итоги прошедших недель «Фермы недели» (лениво)
     const o = await h(q, p, body, ctx);
     // после любого действия: награда за приглашение (если дорос) и предложения «похвастаться» (создаёт сервер)
     const Social = require('./src/social');
     const inv = await Social.checkInviteReward(q, p);
     await require('./src/achievements').afterRequest(q, p);   // достижения за уровень, коллекцию, серию
     const brags = await Social.flushOffers(q, p, lvl0);
+    brags.push(...await require('./src/farmweek').pendingBrags(q, p));
     if (o && !o.__status) { if (brags.length) o.brags = brags; if (inv) o.inviteReward = inv; if (p._ach && p._ach.length) o.achievements = p._ach; }
     await G.savePlayer(q, p);
     if (o && o.__status) { const { __status, ...rest } = o; return [__status, rest]; }

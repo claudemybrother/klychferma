@@ -68,7 +68,7 @@ const Eng = (() => {
     for (const d of farm.decor) { const it = decorItem(d.item); if (!it || it.walk) continue; for (const [x, y] of footprint(it, d.x, d.y, d.rot)) blocked.add(x + ',' + y); }
   }
   const walkable = (x, y) => '.=p'.includes(tile(x, y)) && zoneOpen(x, y) && !blocked.has(x + ',' + y);
-  const decorItem = id => CFG.decor.find(d => d.id === id);
+  const decorItem = id => CFG.decor.find(d => d.id === String(id || '').split(':')[0]);    // «cup:57» → кубок
   function footprint(it, x, y, rot) { const [w, h] = rot % 2 ? [it.h, it.w] : [it.w, it.h]; const o = []; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) o.push([i, j]); return o; }
 
   // A* по тайлам (4 направления). goals — Set строк "x,y".
@@ -275,6 +275,9 @@ const Eng = (() => {
       const sname = rot % 2 && it.sprites[1] ? it.sprites[1] : it.sprites[0], flip = rot >= 2 || (rot % 2 === 1 && !it.sprites[1]);
       const w = fw * T, h = w * aspect(sname), x = d.x * T, y = (d.y + fh) * T - h;
       if (vis(x, y, w, h)) list.push({ s: sname, x, y, w, h, z: (d.y + fh) * T - 1, flip, hit: { type: 'decor', decor: d }, sel: api.selDecor === d.id });
+      // кубок фермы недели: номер недели на табличке постамента (слой подписей)
+      const v = String(d.item).split(':')[1];
+      if (it.numbered && v && vis(x, y, w, h) && typeof fwLabel === 'function') { const n = '№' + fwLabel(Number(v)).n; UI.push(() => { ctx.font = 'bold 11px "Comic Sans MS", "Comic Sans", "Chalkboard SE", "Comic Neue", Nunito, cursive'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#3b2314'; ctx.fillText(n, x + w / 2, y + h * 0.845); }); }
     }
     for (const p of farm.plots) list.push({ plot: p, z: (p.y + 1) * T - 2, x: p.x * T, y: p.y * T - 60, w: T, h: T + 60 });
     for (const l of farm.lying) list.push({ lying: l, z: (l.y + 1) * T - 3, x: l.x * T, y: l.y * T, w: T, h: T });

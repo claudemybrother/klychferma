@@ -18,6 +18,7 @@ const DECOR = [
   // особый — не продаётся: награда за приглашённого друга (обоим)
   { id: 'friendship', name: 'Ключ дружбы', special: true, w: 1, h: 1, sprites: ['decor_friendship'], light: true },
   // особые — награды за достижения (не продаются)
+  { id: 'cup', name: 'Кубок фермы недели', special: true, w: 1, h: 1, sprites: ['decor_cup'], light: true, numbered: true },   // «cup:<неделя>»
   { id: 'scarecrow', name: 'Пугало-магнат', special: true, w: 1, h: 1, sprites: ['decor_scarecrow'] },
   { id: 'key_monument', name: 'Памятник великому ключнику', special: true, w: 1, h: 1, sprites: ['decor_key_monument'], light: true },
   // эксклюзив за голоса

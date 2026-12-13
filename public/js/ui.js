@@ -245,8 +245,9 @@ function openNeighbors() {
   Sound.init();
   const nm = modal('Соседи', { tabs: [['friends', 'Друзья'], ['all', 'Все игроки'], ['level', 'Топ: уровень'], ['collection', 'Топ: связка']], width: 520, onTab: (t, m) => renderNeighbors(t, m) });
   const ib = el('button', 'btn small gold'); ib.textContent = '🎁 Пригласить друзей'; ib.style.cssText = 'display:block;margin:0 auto 8px'; ib.onclick = () => { nm.close(); openInvite(); }; nm.win.querySelector('.tabs').after(ib);
+  const fb = el('button', 'btn small red'); fb.textContent = '🏆 Ферма недели'; fb.onclick = () => { nm.close(); openFarmWeek(); };
   const cb = el('button', 'btn small purple'); cb.textContent = '🛡 Связка'; cb.style.cssText = 'display:block;margin:0 auto 8px'; cb.onclick = () => { nm.close(); openClan(); };
-  const row = el('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:center'; ib.replaceWith(row); ib.style.margin = '0 0 8px'; cb.style.margin = '0 0 8px'; row.append(ib, cb);
+  const row = el('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:center'; ib.replaceWith(row); ib.style.margin = '0 0 8px'; cb.style.margin = '0 0 8px'; fb.style.margin = '0 0 8px'; row.style.flexWrap = 'wrap'; row.append(ib, cb, fb);
 }
 async function renderNeighbors(t, m) {
   if (t === 'friends' || t === 'all') {
@@ -292,10 +293,12 @@ async function renderJournal(t, m) {
         case 'gift': return `${n} подарил тебе ${esc(k)}`;
         case 'lying': return e.data.text ? esc(e.data.text) : 'На ферме лежал ключ!';
         case 'clan': return e.data.stage === 'request' ? `${n} просится в твою связку «${esc(e.data.clan)}»` : e.data.stage === 'invite' ? `${n} зовёт тебя в связку «${esc(e.data.clan)}»` : `${n} исключил(а) тебя из связки`;
+        case 'like': return `${n} лайкнул(а) твою ферму для «Фермы недели» ❤`;
+        case 'farmweek': return `Твоя ферма — «Ферма недели» №${e.data.n}! Кубок ждёт на складе декора, титул — на неделю 🏆`;
         case 'invite': return e.data.stage === 'rewarded' ? `${n} дорос до ${CFG.social.INVITE.rewardLevel} уровня — подарки за дружбу у вас обоих!` : `${n} пришёл в игру по твоему приглашению!`;
         default: return `${n} подбросил тебе ржавый ключ`;
       } };
-    const ic = e => ({ water: 'tool_water', steal: 'thief', raise: 'key_rate', trade: 'tool_keyring', trade_ok: 'tool_keyring', trade_no: 'tool_keyring', gift: e.data.seed ? seedSpr(e.data.seed) : 'seed_plain', lying: 'key_thatone', invite: 'decor_friendship', clan: 'clan_key' })[e.type] || 'tool_toss';
+    const ic = e => ({ water: 'tool_water', steal: 'thief', raise: 'key_rate', trade: 'tool_keyring', trade_ok: 'tool_keyring', trade_no: 'tool_keyring', gift: e.data.seed ? seedSpr(e.data.seed) : 'seed_plain', lying: 'key_thatone', invite: 'decor_friendship', clan: 'clan_key', like: 'decor_cup', farmweek: 'decor_cup' })[e.type] || 'tool_toss';
     const b = m.set(events.length ? `<div class="list">${events.map(e => `<div class="li${e.unread ? ' me' : ''}">${img(ic(e), '', 'style="width:40px;height:40px;flex:none"')}<div class="grow">${txt(e)}<small>${ago(e.at)}</small></div>${e.type === 'trade' ? '<button class="btn small" data-tr>Ответить</button>' : e.actor ? `<button class="btn small wood" data-v="${e.actor.id}">В гости</button>` : ''}</div>`).join('')}</div>`
       : `<div class="empty">${img('mailbox')}Писем нет. Соседи пока ведут себя прилично.</div>`);
     b.querySelectorAll('[data-v]').forEach(x => x.onclick = () => { m.close(); visit(+x.dataset.v); });
@@ -337,11 +340,14 @@ function renderVisitBar() {
   const canRaise = o.rate && !G.visit.limits.raisedHere;
   vb.innerHTML = `${avaHTML(o)}<div class="vt ot">${esc(o.name)}<small>${o.level} уровень · ключей ${o.collection}/${CFG.keys.length}</small><small class="vclan"></small></div><div class="trk">${(o.trinkets || []).map(t => img('trinket_' + t)).join('')}</div>` +
     (o.rate ? `<button class="btn small gold${canRaise ? '' : ' off'}" data-raise title="Ключевая ставка соседа: +${Math.round(o.rate.raise * 100)}%">${img('key_rate')} ${canRaise ? 'Повысить' : '+' + Math.round(o.rate.raise * 100) + '%'}</button>` : '') +
+    (G.visit.fw ? `<button class="btn small ${G.visit.fw.liked ? 'wood off' : G.visit.fw.canLike && G.visit.fw.left > 0 ? 'red' : 'wood off'}" data-like title="Лайк для «Фермы недели» (осталось ${G.visit.fw.left})">${G.visit.fw.liked ? '✔' : '❤'} ${G.visit.fw.likes}</button>` : '') +
     `<button class="btn small blue" data-trade title="Обмен ключами">${img('tool_keyring')}</button><button class="btn small purple" data-gift title="Подарить семя">${img('seed_plain')}</button><button class="btn small wood" data-home>${img('home')} Домой</button>`;
   const vc = vb.querySelector('.vclan');           // связка хозяина — только текстом
   if (o.clan) vc.textContent = (G.visit.limits.clanmate ? '🛡 твоя связка «' : '🛡 связка «') + o.clan.name + '»'; else vc.remove();
   vb.style.display = 'flex';
   vb.querySelector('[data-home]').onclick = () => { Sound.play('click'); goHome(); };
+  const lk = vb.querySelector('[data-like]');
+  if (lk) lk.onclick = () => { Sound.init(); const F = G.visit.fw; if (F.liked) return toast('Эту ферму ты уже лайкнул на этой неделе'); if (!F.canLike) return toast(`Лайкать можно с ${CFG.farmweek.minLevel} уровня`, { err: true }); if (F.left <= 0) return toast('Лайки на эту неделю кончились', { err: true }); likeFarm(G.visit.owner.id, lk); };
   vb.querySelector('[data-trade]').onclick = () => { Sound.play('click'); openTrade(); };
   vb.querySelector('[data-gift]').onclick = () => { Sound.play('click'); openGift(); };
   const rb = vb.querySelector('[data-raise]'); if (rb && canRaise) rb.onclick = () => raiseRate(rb);
@@ -442,7 +448,7 @@ function advanceTutor() {
   showTutor();
 }
 function finishTutor() {
-  tutorStep = TUTOR.length; clearInterval(tutorTimer); store.set('kf_news_v3', true);
+  tutorStep = TUTOR.length; clearInterval(tutorTimer); store.set('kf_news_v4', true);
   $('tutor').classList.remove('show');
   api('/api/tutorial', { step: 99 }).catch(() => {});
 }

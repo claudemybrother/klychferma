@@ -73,6 +73,12 @@ button { font: inherit; }
 .inv-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .inv-redeem { margin-top: 14px; padding: 10px; border: 3px solid var(--ol); border-radius: 14px; background: #fff2b8; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; }
 .post-text { width: 100%; min-height: 110px; font: inherit; font-size: 14px; border: 3px solid var(--ol); border-radius: 12px; padding: 8px; }
+/* ферма недели */
+.fw-info { display: flex; gap: 12px; align-items: center; background: #fff2b8; border: 3px solid var(--ol); border-radius: 16px; padding: 8px 12px; margin-bottom: 8px; }
+.fw-info small { display: block; font-size: 12px; margin-top: 3px; } .fw-info .h { font-size: 15px; }
+.fw-likes { color: #d8403a; white-space: nowrap; margin: 0 4px; }
+.fw-heart { position: fixed; z-index: 99; color: #ee4a5a; font-size: 20px; pointer-events: none; animation: fwHeart .9s ease-out forwards; -webkit-text-stroke: 1px #3b2314; }
+@keyframes fwHeart { to { transform: translate(var(--dx), var(--dy)) scale(1.4); opacity: 0; } }
 /* связки */
 .cl-head { display: flex; gap: 12px; align-items: center; background: #fff2b8; border: 3px solid var(--ol); border-radius: 16px; padding: 8px 12px; }
 .cl-head .cl-n { font-size: 20px; word-break: break-word; } .cl-head small { display: block; font-size: 13px; opacity: .85; word-break: break-word; }
@@ -567,6 +573,7 @@ button { font: inherit; }
 <script src="js/weather.js"></script>
 <script src="js/achievements.js"></script>
 <script src="js/clans.js"></script>
+<script src="js/farmweek.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

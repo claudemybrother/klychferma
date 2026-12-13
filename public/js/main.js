@@ -65,7 +65,7 @@ function enter(st) {
   syncScene(false);
   $('loader').classList.add('hide'); setTimeout(() => $('loader').style.display = 'none', 600);
   if (G.me.tutorial < 99) setTimeout(async () => { if (G.me.tutorial === 0) await askInviteCode(); startTutorial(G.me.tutorial); }, 700);
-  else if (!store.get('kf_news_v3', false)) setTimeout(showNews, 900);
+  else if (!store.get('kf_news_v4', false)) setTimeout(showNews, 900);
   retryPending();
   setTimeout(pollLying, 1500);
   setInterval(poll, 15000);
@@ -73,11 +73,17 @@ function enter(st) {
 }
 // Один раз для тех, кто уже играл: что изменилось
 function showNews() {
-  store.set('kf_news_v3', true);
-  const md = modal('Что нового в огороде', { width: 440, body: `<div class="reward" style="text-align:left;font-weight:700">
-    <div style="display:flex;gap:10px;align-items:center">${img('hero_default_d0', '', 'style="width:56px;height:70px"')}<p>Теперь у тебя есть <b>герой-ключник</b>: нажимай на землю или грядки — он сам дойдёт и всё сделает. Можно натыкать несколько дел подряд.</p></div>
-    <div style="display:flex;gap:10px;align-items:center">${img('seed_mystery', '', 'style="width:56px;height:66px"')}<p>Сажаем <b>семена</b>: какой ключ вырастет — сюрприз. Твои старые заготовки и посаженные грядки превратились в семена.</p></div>
-    <div style="display:flex;gap:10px;align-items:center">${img('sign_zone', '', 'style="width:56px;height:50px"')}<p>Большая карта с <b>зонами</b>, участки земли и <b>декор</b> — кнопка «Стройка».</p></div>
+  store.set('kf_news_v4', true);
+  const row = (icon, st, html) => `<div style="display:flex;gap:10px;align-items:center;margin:4px 0">${img(icon, '', `style="width:44px;height:${st}px;flex:none"`)}<p style="margin:4px 0">${html}</p></div>`;
+  const md = modal('Что нового в огороде', { width: 460, body: `<div class="reward" style="text-align:left;font-weight:700;font-size:14px">
+    ${row('theme_autumn', 44, '<b>Темы фермы</b> (Магазин → Темы) и <b>табличка</b> с названием фермы — нажми на неё у домика.')}
+    ${row('wx_storm', 44, '<b>Погода</b> одна на всех: дождь поливает сам, в грозу растут наэлектризованные ключи, в тумане сундуки богаче. Прогноз — плашка под монетами.')}
+    ${row('bobber', 50, '<b>Рыбалка</b> на Пруду-роднике (мостки у воды) и <b>взлом сундуков</b> отмычкой.')}
+    ${row('merchant', 56, '<b>Бродячий торговец</b> заглядывает раз-два в день — ищи его у домика.')}
+    ${row('medal_gold', 52, '<b>Достижения и медали</b> — нажми на плашку уровня. Выставь 3 лучшие медали в профиль.')}
+    ${row('clan_crown', 50, '<b>Связки</b> — кланы до 10 игроков: общий склад, задания и рейтинг недели (Соседи → 🛡 Связка).')}
+    ${row('decor_cup', 76, '<b>Ферма недели</b>: лайкай чужие фермы (❤ в гостях). Победитель получает кубок с номером недели и титул.')}
+    ${row('decor_friendship', 66, '<b>Приглашай друзей</b> по коду — когда друг дорастёт до 5 уровня, подарки получите оба.')}
     <div style="text-align:center"><button class="btn gold big" data-ok>Поехали!</button></div></div>` });
   md.body.querySelector('[data-ok]').onclick = () => md.close();
 }
